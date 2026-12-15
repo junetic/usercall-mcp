@@ -5,7 +5,9 @@
 
 **AI can build products. But it still doesn't talk to users.**
 
-Usercall MCP lets AI agents run user interviews via voice or text and return structured insights with themes and verbatim quotes.
+Give your AI agents the ability to ask real users why.
+
+Usercall MCP runs AI-moderated voice or text interviews with real users. Use it to learn why users churn, where onboarding drops off, or why an action failed, and get themes, insights, and verbatim quotes.
 
 <video src="https://github.com/user-attachments/assets/8af1ccaf-25e6-4b73-b7aa-16c2753ad648" autoplay loop muted playsinline></video>
 
@@ -31,6 +33,34 @@ Add **`https://mcp.usercall.co`** as a remote MCP connector / custom connector.
 - Docs: [app.usercall.co/docs/mcp](https://app.usercall.co/docs/mcp)
 - Cursor Directory / Grok Bot: this repo ships `.mcp.json` so [cursor.directory](https://cursor.directory) can install the hosted connector. Grok Bot cannot run the local `npx` package.
 
+### ChatGPT plugin package
+
+Root `plugin.json`, `mcp.json`, and `skills/` are the ChatGPT submission package (version in `plugin.json`, not `package.json`). Validate it and write the ZIP with:
+
+```bash
+pnpm plugin:check
+```
+
+The ZIP is `dist/usercall-chatgpt-plugin-<version>.zip`. Do not upload it unless someone asks to submit.
+
+## Install in Cursor
+
+**Community.** Already listed at [cursor.directory/plugins/usercall](https://cursor.directory/plugins/usercall).
+
+**Official Marketplace.** Once the listing is live, install from the [Cursor Marketplace](https://cursor.com/marketplace). Submit the repo at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish).
+
+**Manual.** Add the hosted MCP. OAuth sign-in, no API key.
+
+```json
+{
+  "mcpServers": {
+    "usercall": {
+      "url": "https://mcp.usercall.co"
+    }
+  }
+}
+```
+
 ### This package: local / API-key / machine-to-machine
 
 Use `@usercall/mcp` over stdio when you want a Bearer API key (scripts, local clients, M2M).
@@ -50,7 +80,7 @@ Agent: "Why are users confused about onboarding?"
 → get_study_results
 ```
 
-The returned `interview_link` can be shared with participants through email, Slack, Discord, or [in-product prompts](https://www.usercall.co/research-triggers).
+The returned `interview_link` is an `https://app.usercall.co/interview/` URL. Share it with participants through email, Slack, Discord, or [in-product prompts](https://www.usercall.co/research-triggers).
 
 Example result:
 
@@ -239,7 +269,7 @@ study_media:
 
 ### `create_study`
 
-Create an interview study when you already know what happened and still need to learn why. Returns `study_id` and `interview_link`. Do not share the link yet. Call `list_studies` first and reuse a study that already asks this question. `key_research_goal` is required. `business_context` is optional. A free account holds 5 open studies; paid plans hold 25. On 402, surface `checkout_url` to a human. This does not run the interview. Call `simulate_interview` next.
+Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with `study_id`, `interview_link`, `title`, `credits_reserved`, `credits_remaining`, `open_studies`, and `open_study_limit`. `interview_link` is an `https://app.usercall.co/interview/` URL. Optional `title`, max 100 characters; an omitted title comes from `key_research_goal`. `key_research_goal` is required. It can change before the first real interview and rebuilds the guide on the same link. `duration_minutes` can change later. `business_context` is optional. Defaults: `target_interviews` 5, `duration_minutes` 12, `interview_mode` voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview. Does not run the interview or invite a participant. HTTP 402 includes `checkout_url`. HTTP 429 means the open-study cap is full.
 
 | Field                       | Type                                 | Required | Default |
 | --------------------------- | ------------------------------------ | -------- | ------- |
@@ -276,7 +306,7 @@ One locale turns the language picker off; two or more turn it on. `duration_minu
 
 ### `update_study`
 
-Edit an existing study's title, slots, duration, research goal, consent, resume, interview mode, languages, voice, link on or off, guide text, questions, or media. Use this after `review_study` or a failed simulation names a guide change, or when the link is disabled and you are about to share. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. One locale turns the language picker off. Two or more turn it on. Query params on `interview_link` are ignored until `enable_link_context` is true. Call `simulate_interview` again before sharing.
+Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, `credits_reserved`, and `credits_remaining`. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `is_link_disabled` true stops new interviews and keeps recordings. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on `interview_link` are ignored until `enable_link_context` is true. `study_media` null clears media. API errors include `http_status`. Does not dry-run the guide or invite a participant.
 
 | Field                    | Type                              | Required |
 | ------------------------ | --------------------------------- | -------- |
@@ -298,20 +328,17 @@ Pass `study_media: null` to clear media. The `study_media` object follows the sa
 
 ### `get_study_status`
 
-Check whether a study is running, analyzing, or complete. `running` and `analyzing` mean wait and call this again. Do not treat those payloads as findings. When status is complete, call `get_study_results`. This does not return themes.
+Check whether interviews about churn, onboarding, or a failed action have started. Returns `completed_interviews`, `target_interviews`, `interview_link`, and `next_step`. `interview_link` is an `https://app.usercall.co/interview/` URL. Zero interviews is `status: "not_started"`. `running` means an interview is underway. `running` and `analyzing` include no findings, themes, or quotes. `next_step` is `update_study` while a ready review still has unapplied edits. After the guide matches those edits, or when there are no edits, `share` is correct if a terminal simulation or review exists and completed interviews are still 0. Does not change the study.
 
 | Field      | Type        |
 | ---------- | ----------- |
 | `study_id` | uuid string |
 
-Status values: `running` · `analyzing` · `complete`
-
-Response includes interview progress fields, including
-`completed_interviews` and `target_interviews`.
+Status values: `not_started` · `running` · `analyzing` · `complete`
 
 ### `get_study_results`
 
-Read findings after `get_study_status` is complete. Prefer `format=summary` for themes, insights, and risks. Use `format=full` only when a verbatim transcript is required. Empty themes while the study is still running are not a finding.
+Get interview findings after real users have talked: themes, insights, risks, and verbatim quotes. `format` omitted or `summary` returns themes, insights, and risks. `format=full` also returns transcripts. Empty themes mean analysis is not ready. Does not create interviews or edit the guide.
 
 | Field      | Type              | Required |
 | ---------- | ----------------- | -------- |
@@ -322,29 +349,31 @@ Summary/full responses include study progress fields and analysis output.
 
 ### `simulate_interview`
 
-Dry-run the interview after you create or edit a study, and before any real invite. Omit `simulation_id` to start. Pass that id to read the result. The start returns immediately with `running`. Cap is 5 simulations per account per UTC day. A simulation is not a completed interview and does not change `completed_interviews`. On fail, call `update_study`, then simulate again.
+Dry-run an interview guide before a real participant joins, including a question about churn, onboarding, or a failed action. Omit `simulation_id` to start; returns immediately with `status: "running"` and a `simulation_id`. Pass `simulation_id` to read that run. Omit `persona` and the server writes one from the research question, including that the person did not do the thing the study is about. A sent persona is used as-is: `name` is 1–80 characters and `prompt` is 1–4000. Result status is `pass`, `fail`, or `error`. A finished transcript is `[{ "role": "agent" | "user", "content": "..." }]`. Do not expect `call_id`, timezone, or timestamps. Max 5 simulations per account per UTC day. HTTP 429 means the daily cap is reached. A dry-run does not change `completed_interviews` and does not invite a participant.
 
-| Field           | Type        | Required |
-| --------------- | ----------- | -------- |
-| `study_id`      | uuid string | yes      |
-| `simulation_id` | uuid string | no       |
+| Field           | Type               | Required |
+| --------------- | ------------------ | -------- |
+| `study_id`      | uuid string        | yes      |
+| `simulation_id` | uuid string        | no       |
 | `persona`       | `{ name, prompt }` | no       |
+| `persona.name`  | string (1–80)      | with `persona` |
+| `persona.prompt`| string (1–4000)    | with `persona` |
 
-Omit `simulation_id` to `POST /api/v1/agent/studies/{studyId}/simulations`. Pass `simulation_id` to `GET` that simulation. The tool does not poll.
+Omit `simulation_id` to `POST /api/v1/agent/studies/{studyId}/simulations`. Pass `simulation_id` to `GET` that simulation. The tool does not poll. Omit `persona` on start and the server writes one. A sent `persona` is forwarded unchanged.
 
 ### `review_study`
 
-Check the interview guide before sharing it. It reads the guide only. It does not read transcripts and it does not apply edits. It costs 1 credit. On 402, surface `checkout_url` to a human. Write suggested changes with `update_study`. Stop after one review unless the guide changed. This is not `simulate_interview` and it is not `get_study_results`.
+Review an interview guide before real users see the questions, including a question about churn, onboarding, or a failed action. The body keeps `findings` and adds `suggested_edits`. `suggested_edits` is an `update_study` body, or `null` when there is nothing to change. Send `suggested_edits` to `update_study` as-is. Nothing is applied for you. Costs 1 credit. Request is `study_id` only; `call_ids` are not accepted. Works when the in-app review control is hidden. HTTP 402 includes `checkout_url`. Reads the guide only: no transcripts.
 
 | Field      | Type        | Required |
 | ---------- | ----------- | -------- |
 | `study_id` | uuid string | yes      |
 
-Sends `study_id` only. It does not send `call_ids`.
+Sends `study_id` only. It does not send `call_ids`. A non-null `suggested_edits` value is the `update_study` body, unchanged.
 
 ### `delete_study`
 
-Permanently delete a study when it asks the wrong question or you must free an open-study slot. This cannot be undone. To stop new interviews without deleting evidence, call `update_study` with `is_link_disabled` true. This does not delete a research trigger.
+Permanently delete an interview study, its recordings, and unused reserved credits. This also frees an open-study slot. Cannot be undone. Does not delete in-product research triggers.
 
 | Field      | Type        | Required |
 | ---------- | ----------- | -------- |
@@ -354,16 +383,16 @@ Permanently delete a study when it asks the wrong question or you must free an o
 
 | Tool                       | Purpose                                                                                                   |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `get_trigger_capabilities` | Before designing a trigger. One event, exact property or trait, URL rule, page dwell. No counts, sequences, absence, time windows, or not-equals |
-| `get_trigger_sdk_setup`    | Install snippet when `list_trigger_events` is empty. No secret keys |
-| `list_trigger_events`      | Events Usercall has received in the last 30 days. Required before `create_research_trigger` |
-| `get_trigger_event_schema` | Observed properties and traits for one event. Call after the event is listed |
-| `list_studies`             | List before creating. Reuse `study_id` and `interview_link`. `trigger_eligible` is false when there is no link |
-| `create_research_trigger`  | Paused invite for an observed event. `activation_url` is for a human. Agents cannot activate |
-| `list_research_triggers`   | Status and `activation_url`. Recover a paused link. Empty after a human activates. Agents cannot activate |
-| `get_research_trigger`     | One trigger's status or paused `activation_url`. Not interview evidence |
-| `update_research_trigger`  | Edit targeting, sampling, or copy. Never `status: "active"` (409). Editing an active trigger pauses it |
-| `delete_research_trigger`  | Permanently delete a trigger. Pause instead when you only want to stop it |
+| `get_trigger_capabilities` | Which in-product trigger conditions work. One event, exact property or trait, URL rule, page dwell. No counts, sequences, absence, time windows, or not-equals |
+| `get_trigger_sdk_setup`    | Snippet for product events (failed action, onboarding, churn). `install_snippet`, `identify_snippet`, `allowlist_update_snippet`. No secret keys |
+| `list_trigger_events`      | Product event names from the last 30 days. A trigger accepts only an observed name |
+| `get_trigger_event_schema` | Fields on one product event, with types and sample values. Exact, case-sensitive, type-sensitive |
+| `list_studies`             | Existing interview studies: `title`, `status`, `completed_interviews`, `open_studies`, `open_study_limit`, `interview_link`, `trigger_eligible` |
+| `create_research_trigger`  | Paused invite after a product moment (failed action, churn, onboarding). Returns `activation_url` |
+| `list_research_triggers`   | In-product triggers with status and `activation_url` |
+| `get_research_trigger`     | One trigger: who it invites, `activation_url`, invite and interview counts. No themes or quotes |
+| `update_research_trigger`  | Who gets invited. `status: "active"` is rejected (409). Editing an active trigger pauses it |
+| `delete_research_trigger`  | Permanently delete a trigger. Completed interviews stay on the study |
 
 #### `create_research_trigger`
 
@@ -414,24 +443,31 @@ For page-visit triggers, use `source: "page_visit"` and `event_name: "$pageview"
    languages: ["ko"]
    interview_mode: "voice"
 
-   → returns { study_id, interview_link }
+   → HTTP 201 { study_id, interview_link: "https://app.usercall.co/interview/..." }
    (`business_context` is optional; `key_research_goal` alone still creates a study)
 
 2. simulate_interview
    study_id
-   → running, simulation_id
+   → status "running", simulation_id
    call again with simulation_id
    → pass, fail, or error
+   finished transcript: [{ "role": "agent" | "user", "content": "..." }]
+   omit persona unless you want a specific one (name 1–80, prompt 1–4000)
 
 3. review_study
    study_id
-   → guide check only; write changes with update_study
+   → findings, plus suggested_edits (an update_study body, or null)
+   send suggested_edits to update_study as-is; nothing is applied for you
 
 4. Share interview_link with participants
    (email, Slack, in-product prompt, etc.)
+   share is correct once a terminal simulation or review exists,
+   completed interviews are still 0, and any suggested edits are already on the guide
 
 5. get_study_status
-   → "analyzing"
+   → "not_started" when completed_interviews is 0
+   → "running" while an interview is underway
+   → next_step "update_study" while a ready review still has unapplied edits
 
 6. get_study_results
    → summary: themes, insights, and risks
@@ -485,16 +521,7 @@ USERCALL_API_KEY="your_key_here" SMOKE_STUDY_ID="<uuid>" SMOKE_EVENT_NAME="<obse
 
 ## Official MCP Registry
 
-`server.json` publishes this server to the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as `co.usercall/mcp`. That name is `mcpName` in `package.json`, and `server.json` `version` matches the package version.
-
-Publish `@usercall/mcp` to npm first. The registry checks the package. Then authenticate with DNS for `usercall.co` and publish the metadata:
-
-```bash
-mcp-publisher login dns --domain usercall.co --private-key "$MCP_PRIVATE_KEY"
-mcp-publisher publish
-```
-
-DNS auth proves control of `usercall.co` with a TXT record (`v=MCPv1; …`). Generate the Ed25519 key locally and keep the private key out of the repo. Steps: [DNS authentication](https://modelcontextprotocol.io/registry/authentication).
+Usercall is listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as `co.usercall/mcp`.
 
 ---
 

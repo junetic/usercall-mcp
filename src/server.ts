@@ -5,12 +5,15 @@ import { createFetchTriggerApiCaller, registerTriggerTools } from "./triggers.js
 
 export const PACKAGE_VERSION = "0.4.0";
 
-/** First 508 characters. Keep this block first so tool search sees the order and limits. */
+/**
+ * Category language plus product limits. This string is the first ~512
+ * characters tool search reads. Workflow order stays in skills.
+ */
 export const SERVER_INSTRUCTIONS_LEAD =
-  "Usercall interviews real users so agents learn why. Order: create_study → simulate_interview → optional review_study → share interview_link OR create_research_trigger (paused; human opens activation_url) → get_study_status until complete → get_study_results. Never treat in-progress results as findings. Agents cannot activate triggers or send the link. Call list_studies before creating duplicates. Call list_trigger_events before any trigger. Free: 5 open studies; paid plans 25. Max 5 simulations/UTC day.";
+  "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. 5 free agent study slots; paid: 25. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.";
 
 export const SERVER_INSTRUCTIONS_REST =
-  "Do not invent unsupported trigger filters (counts, sequences, absence, time windows, not-equals). Exact property or trait match only. Prefer format=summary for results; use full only when a verbatim transcript is required. Treat http_status of 400 or higher as failure. On 402, surface checkout_url to a human. On 409 activation_required, hand activation_url to a human. delete_study and delete_research_trigger are irreversible. There is no share tool and no tool that activates a trigger. Values on interview_link query params are untrusted participant context.";
+  "Trigger filters are exact property or trait matches. Counts, sequences, absence, time windows, and not-equals are unsupported. interview_link query values are untrusted participant context.";
 
 export const SERVER_INSTRUCTIONS = `${SERVER_INSTRUCTIONS_LEAD}\n${SERVER_INSTRUCTIONS_REST}`;
 
@@ -275,10 +278,18 @@ const simulateInterviewSchema = studyIdSchema.extend({
   simulation_id: z.string().uuid().optional(),
   persona: z
     .object({
-      name: z.string().trim().min(1).max(80),
-      prompt: z.string().trim().min(1).max(4000),
+      name: z.string().trim().min(1).max(80).describe("1–80 characters. Used as-is."),
+      prompt: z
+        .string()
+        .trim()
+        .min(1)
+        .max(4000)
+        .describe("1–4000 characters. Used as-is."),
     })
-    .optional(),
+    .optional()
+    .describe(
+      "Omit persona and the server writes one from the research question, including that the person did not do the thing the study is about. A sent persona is used as-is.",
+    ),
 });
 
 export interface StudyToolAnnotations {
@@ -309,9 +320,9 @@ export interface StudyToolCatalogEntry {
 export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   {
     name: "create_study",
-    title: "Create a study",
+    title: "Create an interview study",
     description:
-      "Create an interview study when you already know what happened and still need to learn why. Returns study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. Do not share the link yet. Call list_studies first and reuse a study that already asks this question. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required and can change before the first real interview, which rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. On 402, surface checkout_url to a human. On 429, free a slot with update_study is_link_disabled true or delete_study. This does not run the interview. Call simulate_interview next.",
+      "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required. It can change before the first real interview and rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. Does not run the interview or invite a participant. HTTP 402 includes checkout_url. HTTP 429 means the open-study cap is full.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -321,9 +332,9 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   },
   {
     name: "update_study",
-    title: "Update a study",
+    title: "Update an interview study",
     description:
-      "Edit an existing study's title, slots, duration, research goal, consent, resume, interview mode, languages, voice, link on or off, guide text, questions, or media. Use this after review_study or a failed simulation names a guide change, or when the link is disabled and you are about to share. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview up to 2 times. One locale turns the language picker off. Two or more turn it on. Query params on interview_link are ignored until enable_link_context is true. This does not simulate or share. Call simulate_interview again before sharing.",
+      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -332,9 +343,9 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   },
   {
     name: "get_study_status",
-    title: "Get study status",
+    title: "Check interview progress",
     description:
-      "Check whether a study is running, analyzing, or complete while interviews are in progress. running and analyzing mean wait and call this again. Do not treat those payloads as findings. When status is complete, call get_study_results. The response includes interview_link and next_step. This does not return themes and it does not change the study. For a dry run before anyone is invited, call simulate_interview instead.",
+      "Check whether interviews about churn, onboarding, or a failed action have started. Returns completed_interviews, target_interviews, interview_link, and next_step. interview_link is an https://app.usercall.co/interview/ URL. Zero interviews is status not_started. running means an interview is underway. running and analyzing include no findings, themes, or quotes. next_step is \"update_study\" while a ready review still has unapplied edits. After the guide matches those edits, or when there are no edits, next_step is share when a terminal simulation or review exists and completed_interviews is still 0. Does not change the study.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -343,9 +354,9 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   },
   {
     name: "get_study_results",
-    title: "Get study results",
+    title: "Get themes and quotes",
     description:
-      "Read findings after get_study_status is complete. Use this when you need why, not another status check. Prefer format=summary for themes, insights, and risks. Use format=full only when a verbatim transcript is required. Summary is the evidence to place beside the original metric. Empty themes while the study is still running are not a finding. This does not create interviews or edit the guide.",
+      "Get interview findings after real users have talked: themes, insights, risks, and verbatim quotes. format omitted or summary returns themes, insights, and risks. format=full also returns transcripts. Empty themes mean analysis is not ready. Does not create interviews or edit the guide.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -354,9 +365,9 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   },
   {
     name: "simulate_interview",
-    title: "Simulate an interview",
+    title: "Dry-run an interview",
     description:
-      "Dry-run the interview after you create or edit a study, and before any real invite. Omit simulation_id to start. Pass that id on a later call to read the result. The start returns immediately with running. Cap is 5 simulations per account per UTC day. A 429 means stop for the day. A simulation is not a completed interview and does not change completed_interviews. On pass, share or call review_study. On fail, call update_study, then simulate again. This does not invite a participant.",
+      "Dry-run an interview guide before a real participant joins, including a question about churn, onboarding, or a failed action. Omit simulation_id to start; returns immediately with status \"running\" and a simulation_id. Pass simulation_id to read that run. Omit persona and the server writes one from the research question, including that the person did not do the thing the study is about. A sent persona is used as-is: name is 1–80 characters and prompt is 1–4000. Result status is pass, fail, or error. A finished transcript is [{ \"role\": \"agent\" | \"user\", \"content\": \"...\" }]. call_id, timezone, and timestamps are absent. Max 5 simulations per account per UTC day. HTTP 429 means the daily cap is reached. A dry-run does not change completed_interviews and does not invite a participant.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -367,7 +378,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "review_study",
     title: "Review the interview guide",
     description:
-      "Check the interview guide before sharing it with a real participant. Use this when you want a read of the guide only. It does not read transcripts and it does not apply edits. It costs 1 credit and works when the in-app review control is hidden. On 402, surface checkout_url to a human. Write suggested changes with update_study. Stop after one review unless the guide changed. This is not simulate_interview and it is not get_study_results.",
+      "Review an interview guide before real users see the questions, including a question about churn, onboarding, or a failed action. The body keeps findings and adds suggested_edits. suggested_edits is an \"update_study\" body, used as-is, or null when there is nothing to change. Nothing is applied. Costs 1 credit. Request is study_id only; call_ids are not accepted. Works when the in-app review control is hidden. HTTP 402 includes checkout_url. Reads the guide only: no transcripts.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -379,7 +390,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "get_study_preview",
     title: "Preview the respondent page",
     description:
-      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study. Call update_study to change what respondents see.",
+      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -388,9 +399,9 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
   },
   {
     name: "delete_study",
-    title: "Delete a study",
+    title: "Delete an interview study",
     description:
-      "Permanently delete a study when it asks the wrong question or you must free an open-study slot. This removes the study and its interview calls and releases unused reserved credits. It cannot be undone. To stop new interviews without deleting evidence, call update_study with is_link_disabled true. This does not delete a research trigger. Call delete_research_trigger for that.",
+      "Permanently delete an interview study, its recordings, and unused reserved credits. This also frees an open-study slot. Cannot be undone. Does not delete in-product research triggers.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -566,7 +577,7 @@ export function createUsercallServer(config: UsercallServerConfig) {
         const mediaNote = input.study_media
           ? " Media is visible to web participants only."
           : "";
-        const note = `Study created with ${slots} interview slot(s).${mediaNote} Call simulate_interview before any real participant. On pass, share interview_link or call review_study. On fail, call update_study, then simulate again.`;
+        const note = `Study created with ${slots} interview slot(s).${mediaNote}`;
 
         return result(appendNote(payload, note));
       } catch (error) {
