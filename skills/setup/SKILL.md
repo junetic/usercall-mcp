@@ -29,9 +29,9 @@ Do not create a study until the user agrees. Do not call a write tool before tha
 
 Restate the three answers in a few short sentences. Say if they skipped the optional one. Ask if you should create the study. If they already said to create it and the answers are clear, one short confirmation is enough. Do not ask twice.
 
-1. Call `list_studies`. If a study already matches, reuse it. One study can be active. Do not create a second study.
+1. Call `list_studies`. If a study already matches, reuse it. A free account holds 5 open studies; paid plans hold 25.
 2. If they agreed and no study fits, call `create_study`:
-   - `key_research_goal`: the decision or problem. Required. 5 to 2000 characters. It cannot be changed later.
+   - `key_research_goal`: the decision or problem. Required. 5 to 2000 characters. It can change before the first real interview.
    - `business_context`: the product and who the users are. Omit it if they skipped it or it is under 5 characters. Do not copy the goal into this field.
    - `additional_context_prompt`: anything to keep in mind. Omit it if they skipped it. Keep it within 1000 characters.
    - `target_interviews`: only when they named how many people to interview.

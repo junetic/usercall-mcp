@@ -15,7 +15,7 @@ Use short sentences. If the user gives a direct instruction, follow it.
 - We can recruit participants for you, or you can bring your own.
 - They can watch interviews live as a silent observer.
 - Do not name a voice provider. Do not name a recruiting company.
-- Do not create a study until the user agrees. One study can be active. If one already exists, reuse it. Do not create a second study.
+- Do not create a study until the user agrees. A free account holds 5 open studies; paid plans hold 25. Reuse a study that already fits.
 
 ## When to use
 
@@ -126,5 +126,5 @@ Stop when the summary answers why. Do not pad with guesses beyond the evidence.
 
 - Do not turn an invite on, and do not message participants for the user.
 - Unsupported invite conditions (counts, sequences, absence, time windows, not-equals) must be refused, not approximated.
-- One study can be active. Do not create a second study.
+- A free account holds 5 open studies; paid plans hold 25. Reuse a study that already fits.
 - Delete tools are permanent. Prefer disabling a link over deleting evidence.

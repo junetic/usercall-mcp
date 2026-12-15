@@ -268,7 +268,7 @@ export const TRIGGER_TOOL_CATALOG: TriggerToolMeta[] = [
     name: "list_studies",
     title: "List interview studies",
     description:
-      "List interview studies on this account so an existing question about churn, onboarding, or a failed action can be reused. Returns study_id, interview_link, interview_mode, and trigger_eligible. interview_link is an https://app.usercall.co/interview/ URL. trigger_eligible is false when the study has no interview link. Does not create or edit a study.",
+      "List interview studies on this account so an existing question about churn, onboarding, or a failed action can be reused. Returns study_id, title, created_at, status, completed_interviews, link_disabled, interview_link, interview_mode, and trigger_eligible, plus open_studies and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. trigger_eligible is false when the study has no interview link. Does not create or edit a study.",
     annotations: readOnly,
   },
   {
@@ -297,7 +297,7 @@ export const TRIGGER_TOOL_CATALOG: TriggerToolMeta[] = [
     title: "Update a research trigger",
     description:
       "Update who an in-product interview trigger invites: product event, trait or property match, sampling, cooldown, daily cap, prompt copy, or delivery. Returns the updated trigger. status paused pauses it. status active is rejected with HTTP 409 and activation_url; a person opens that URL to activate. Editing an active trigger pauses it until a person approves it again. Does not activate a trigger.",
-    annotations: write,
+    annotations: { ...write, destructiveHint: true },
   },
   {
     name: "delete_research_trigger",

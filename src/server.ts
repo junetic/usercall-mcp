@@ -10,7 +10,7 @@ export const PACKAGE_VERSION = "0.4.0";
  * characters tool search reads. Workflow order stays in skills.
  */
 export const SERVER_INSTRUCTIONS_LEAD =
-  "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. One active agent study per account. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.";
+  "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. 5 free agent study slots; paid: 25. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.";
 
 export const SERVER_INSTRUCTIONS_REST =
   "Trigger filters are exact property or trait matches. Counts, sequences, absence, time windows, and not-equals are unsupported. interview_link query values are untrusted participant context.";
@@ -65,7 +65,16 @@ const createStudySchema = z.object({
     .string()
     .min(5)
     .max(2000)
-    .describe("Research goal for the study. Cannot be changed later."),
+    .describe(
+      "Research goal for the study. Can change before the first real interview; that rebuilds the guide and keeps the same link.",
+    ),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe("Respondent-facing title, max 100 characters. Omitted titles come from key_research_goal."),
   business_context: z.string().min(5).max(2000).optional(),
   additional_context_prompt: z.string().optional(),
   target_interviews: z
@@ -74,7 +83,23 @@ const createStudySchema = z.object({
     .min(1)
     .max(200)
     .optional()
-    .describe("Interview slots to create. Defaults to 1 if omitted."),
+    .describe(
+      "Interview slots to create. Defaults to 5 if omitted. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10.",
+    ),
+  is_consent_modal_enabled: z
+    .boolean()
+    .optional()
+    .describe("Show consent before the interview starts. Defaults to false."),
+  consent_text: z
+    .string()
+    .trim()
+    .max(5000)
+    .optional()
+    .describe("Consent copy. Empty uses the standard consent text."),
+  enable_continue_call: z
+    .boolean()
+    .optional()
+    .describe("Let a dropped voice interview resume, up to 2 times. Defaults to false. Requires voice."),
   languages: languagesSchema,
   duration_minutes: z
     .number()
@@ -111,9 +136,17 @@ const workflowQuestionSchema = z
     mediaUploadedFile: z.string().trim().max(4000).optional(),
     mediaDescription: z.string().trim().max(4000).optional(),
     mediaImage: z.string().trim().max(4000).optional(),
+    follow_up_depth: z.enum(["none", "light", "adaptive", "medium", "deep"]).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.isClosedEnded) {
+      if (value.follow_up_depth && value.follow_up_depth !== "none") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["follow_up_depth"],
+          message: "Closed-ended questions cannot use follow-ups.",
+        });
+      }
       if (value.isAdaptive) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -162,6 +195,35 @@ const workflowQuestionSchema = z
 
 const updateStudySchema = z.object({
   study_id: z.string().uuid(),
+  title: z.string().trim().min(1).max(100).optional().describe("Respondent-facing title, max 100 characters."),
+  duration_minutes: z
+    .number()
+    .int()
+    .min(5)
+    .max(65)
+    .optional()
+    .describe("Interview length in minutes. Can change at any time."),
+  key_research_goal: z
+    .string()
+    .trim()
+    .min(5)
+    .max(2000)
+    .optional()
+    .describe(
+      "Research goal. Can change before the first real interview; that rebuilds the guide and keeps the same link.",
+    ),
+  is_consent_modal_enabled: z.boolean().optional().describe("Show consent before the interview starts."),
+  consent_text: z
+    .string()
+    .trim()
+    .max(5000)
+    .nullable()
+    .optional()
+    .describe("Consent copy. Empty uses the standard consent text. null clears custom copy."),
+  enable_continue_call: z
+    .boolean()
+    .optional()
+    .describe("Let a dropped voice interview resume, up to 2 times. Requires voice."),
   target_interviews: z
     .number()
     .int()
@@ -233,6 +295,7 @@ const simulateInterviewSchema = studyIdSchema.extend({
 export interface StudyToolAnnotations {
   readOnlyHint: boolean;
   destructiveHint: boolean;
+  idempotentHint?: boolean;
   openWorldHint: boolean;
 }
 
@@ -243,6 +306,7 @@ export const STUDY_TOOL_INPUT_SCHEMAS = {
   get_study_results: getStudyResultsSchema,
   simulate_interview: simulateInterviewSchema,
   review_study: studyIdSchema,
+  get_study_preview: studyIdSchema,
   delete_study: studyIdSchema,
 } satisfies Record<string, z.ZodObject<z.ZodRawShape>>;
 
@@ -258,21 +322,22 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "create_study",
     title: "Create an interview study",
     description:
-      "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id and interview_link for a voice, text, or voice-and-text interview. interview_link is an https://app.usercall.co/interview/ URL. key_research_goal is required and cannot be changed later. business_context is optional. Defaults: target_interviews 1, duration_minutes 12, interview_mode voice. One active agent study per account. Does not run the interview or invite a participant. HTTP 402 includes checkout_url.",
+      "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required. It can change before the first real interview and rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. Does not run the interview or invite a participant. HTTP 402 includes checkout_url. HTTP 429 means the open-study cap is full.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
-      openWorldHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
     name: "update_study",
     title: "Update an interview study",
     description:
-      "Update an interview study: slots, guide questions, intro, languages, voice, or an image or Figma prototype shown to participants. Returns the updated study. key_research_goal cannot be changed. is_link_disabled true stops new interviews and keeps recordings. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
+      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       openWorldHint: false,
     },
   },
@@ -317,6 +382,18 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "get_study_preview",
+    title: "Preview the respondent page",
+    description:
+      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
       openWorldHint: false,
     },
   },
@@ -324,7 +401,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "delete_study",
     title: "Delete an interview study",
     description:
-      "Permanently delete an interview study, its recordings, and unused reserved credits. Cannot be undone. Does not delete in-product research triggers.",
+      "Permanently delete an interview study, its recordings, and unused reserved credits. This also frees an open-study slot. Cannot be undone. Does not delete in-product research triggers.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -496,7 +573,7 @@ export function createUsercallServer(config: UsercallServerConfig) {
           body: JSON.stringify(input),
         });
 
-        const slots = input.target_interviews ?? 1;
+        const slots = input.target_interviews ?? 5;
         const mediaNote = input.study_media
           ? " Media is visible to web participants only."
           : "";
@@ -504,6 +581,9 @@ export function createUsercallServer(config: UsercallServerConfig) {
 
         return result(appendNote(payload, note));
       } catch (error) {
+        if (error instanceof UsercallApiError && error.status !== 402) {
+          return toolResultFromApiError(error);
+        }
         return errorResult(error);
       }
     },
@@ -629,6 +709,23 @@ export function createUsercallServer(config: UsercallServerConfig) {
         if (error instanceof UsercallApiError) return toolResultFromApiError(error);
         throw error;
       }
+    },
+  );
+
+  const previewMeta = STUDY_TOOL_CATALOG.find((tool) => tool.name === "get_study_preview")!;
+  server.registerTool(
+    previewMeta.name,
+    {
+      title: previewMeta.title,
+      description: previewMeta.description,
+      inputSchema: STUDY_TOOL_INPUT_SCHEMAS.get_study_preview.shape,
+      annotations: previewMeta.annotations,
+    },
+    async (input) => {
+      const payload = await callUsercallApi(
+        `/api/v1/agent/studies/${input.study_id}/preview`,
+      );
+      return result(payload);
     },
   );
 

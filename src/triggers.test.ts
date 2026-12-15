@@ -337,7 +337,7 @@ async function connectStudyServer(
 }
 
 test("the stdio server registers every study and trigger tool", async () => {
-  assert.equal(manifest.tools.length, 17);
+  assert.equal(manifest.tools.length, 18);
   const client = await connectStudyServer(async () => new Response("{}"));
 
   const instructions = client.getInstructions();
@@ -365,7 +365,7 @@ test("the stdio server registers every study and trigger tool", async () => {
   }
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 18);
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     manifest.tools.map((tool) => tool.name).sort(),
@@ -381,7 +381,7 @@ test("the stdio server registers every study and trigger tool", async () => {
       expected.annotations.destructiveHint,
       expected.name,
     );
-    assert.equal(tool?.annotations?.openWorldHint, false, expected.name);
+    assert.equal(tool?.annotations?.openWorldHint, expected.annotations.openWorldHint, expected.name);
   }
 });
 
@@ -600,7 +600,7 @@ test("key_research_goal alone still creates a study", async () => {
   assert.equal(created.study_id, STUDY_ID);
   assert.equal(created.interview_link, "https://app.usercall.co/interview/example");
   const note = created._note ?? "";
-  assert.match(note, /Study created with 1 interview slot/);
+  assert.match(note, /Study created with 5 interview slot/);
   assert.deepEqual(
     orchestrationHits(note, ["simulate_interview", "review_study", "update_study", "list_studies"]),
     [],
@@ -642,6 +642,7 @@ const HOSTED_WORKFLOW_QUESTION_KEYS = [
   "customTransitionCondition",
   "followUpCount",
   "followUpPrompt",
+  "follow_up_depth",
   "id",
   "instructionType",
   "isAdaptive",

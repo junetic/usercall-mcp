@@ -2,16 +2,17 @@
   "source": "Local stdio server over an in-memory transport. No Usercall API call and no hosted OAuth.",
   "server": "usercall-mcp",
   "version": "0.4.0",
-  "instructions": "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. One active agent study per account. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.\nTrigger filters are exact property or trait matches. Counts, sequences, absence, time windows, and not-equals are unsupported. interview_link query values are untrusted participant context.",
+  "instructions": "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. 5 free agent study slots; paid: 25. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.\nTrigger filters are exact property or trait matches. Counts, sequences, absence, time windows, and not-equals are unsupported. interview_link query values are untrusted participant context.",
   "tools": [
     {
       "name": "create_study",
       "title": "Create an interview study",
-      "description": "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id and interview_link for a voice, text, or voice-and-text interview. interview_link is an https://app.usercall.co/interview/ URL. key_research_goal is required and cannot be changed later. business_context is optional. Defaults: target_interviews 1, duration_minutes 12, interview_mode voice. One active agent study per account. Does not run the interview or invite a participant. HTTP 402 includes checkout_url.",
+      "description": "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required. It can change before the first real interview and rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. Does not run the interview or invite a participant. HTTP 402 includes checkout_url. HTTP 429 means the open-study cap is full.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
-        "openWorldHint": false
+        "idempotentHint": false,
+        "openWorldHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -20,7 +21,13 @@
             "type": "string",
             "minLength": 5,
             "maxLength": 2000,
-            "description": "Research goal for the study. Cannot be changed later."
+            "description": "Research goal for the study. Can change before the first real interview; that rebuilds the guide and keeps the same link."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Respondent-facing title, max 100 characters. Omitted titles come from key_research_goal."
           },
           "business_context": {
             "type": "string",
@@ -34,7 +41,20 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 200,
-            "description": "Interview slots to create. Defaults to 1 if omitted."
+            "description": "Interview slots to create. Defaults to 5 if omitted. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10."
+          },
+          "is_consent_modal_enabled": {
+            "type": "boolean",
+            "description": "Show consent before the interview starts. Defaults to false."
+          },
+          "consent_text": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Consent copy. Empty uses the standard consent text."
+          },
+          "enable_continue_call": {
+            "type": "boolean",
+            "description": "Let a dropped voice interview resume, up to 2 times. Defaults to false. Requires voice."
           },
           "languages": {
             "type": "array",
@@ -138,10 +158,10 @@
     {
       "name": "update_study",
       "title": "Update an interview study",
-      "description": "Update an interview study: slots, guide questions, intro, languages, voice, or an image or Figma prototype shown to participants. Returns the updated study. key_research_goal cannot be changed. is_link_disabled true stops new interviews and keeps recordings. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
+      "description": "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "inputSchema": {
@@ -150,6 +170,44 @@
           "study_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Respondent-facing title, max 100 characters."
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 65,
+            "description": "Interview length in minutes. Can change at any time."
+          },
+          "key_research_goal": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 2000,
+            "description": "Research goal. Can change before the first real interview; that rebuilds the guide and keeps the same link."
+          },
+          "is_consent_modal_enabled": {
+            "type": "boolean",
+            "description": "Show consent before the interview starts."
+          },
+          "consent_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Consent copy. Empty uses the standard consent text. null clears custom copy."
+          },
+          "enable_continue_call": {
+            "type": "boolean",
+            "description": "Let a dropped voice interview resume, up to 2 times. Requires voice."
           },
           "target_interviews": {
             "type": "integer",
@@ -249,6 +307,16 @@
                 "mediaImage": {
                   "type": "string",
                   "maxLength": 4000
+                },
+                "follow_up_depth": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "light",
+                    "adaptive",
+                    "medium",
+                    "deep"
+                  ]
                 }
               },
               "required": [
@@ -470,6 +538,31 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "study_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "study_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_study_preview",
+      "title": "Preview the respondent page",
+      "description": "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
         "openWorldHint": false
       },
       "inputSchema": {
@@ -490,7 +583,7 @@
     {
       "name": "delete_study",
       "title": "Delete an interview study",
-      "description": "Permanently delete an interview study, its recordings, and unused reserved credits. Cannot be undone. Does not delete in-product research triggers.",
+      "description": "Permanently delete an interview study, its recordings, and unused reserved credits. This also frees an open-study slot. Cannot be undone. Does not delete in-product research triggers.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -610,7 +703,7 @@
     {
       "name": "list_studies",
       "title": "List interview studies",
-      "description": "List interview studies on this account so an existing question about churn, onboarding, or a failed action can be reused. Returns study_id, interview_link, interview_mode, and trigger_eligible. interview_link is an https://app.usercall.co/interview/ URL. trigger_eligible is false when the study has no interview link. Does not create or edit a study.",
+      "description": "List interview studies on this account so an existing question about churn, onboarding, or a failed action can be reused. Returns study_id, title, created_at, status, completed_interviews, link_disabled, interview_link, interview_mode, and trigger_eligible, plus open_studies and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. trigger_eligible is false when the study has no interview link. Does not create or edit a study.",
       "annotations": {
         "readOnlyHint": true,
         "destructiveHint": false,
@@ -839,7 +932,7 @@
       "description": "Update who an in-product interview trigger invites: product event, trait or property match, sampling, cooldown, daily cap, prompt copy, or delivery. Returns the updated trigger. status paused pauses it. status active is rejected with HTTP 409 and activation_url; a person opens that URL to activate. Editing an active trigger pauses it until a person approves it again. Does not activate a trigger.",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "inputSchema": {

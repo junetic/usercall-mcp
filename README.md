@@ -269,14 +269,18 @@ study_media:
 
 ### `create_study`
 
-Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with `study_id` and `interview_link` for a voice, text, or voice-and-text interview. `interview_link` is an `https://app.usercall.co/interview/` URL. `key_research_goal` is required and cannot be changed later. `business_context` is optional. Defaults: `target_interviews` 1, `duration_minutes` 12, `interview_mode` voice. One active agent study per account. Does not run the interview or invite a participant. HTTP 402 includes `checkout_url`.
+Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with `study_id`, `interview_link`, `title`, `credits_reserved`, `credits_remaining`, `open_studies`, and `open_study_limit`. `interview_link` is an `https://app.usercall.co/interview/` URL. Optional `title`, max 100 characters; an omitted title comes from `key_research_goal`. `key_research_goal` is required. It can change before the first real interview and rebuilds the guide on the same link. `duration_minutes` can change later. `business_context` is optional. Defaults: `target_interviews` 5, `duration_minutes` 12, `interview_mode` voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview. Does not run the interview or invite a participant. HTTP 402 includes `checkout_url`. HTTP 429 means the open-study cap is full.
 
 | Field                       | Type                                 | Required | Default |
 | --------------------------- | ------------------------------------ | -------- | ------- |
 | `key_research_goal`         | string (5–2000)                      | yes      |         |
+| `title`                     | string (1–100)                       | no       | goal    |
 | `business_context`          | string (5–2000)                      | no       |         |
 | `additional_context_prompt` | string                               | no       |         |
-| `target_interviews`         | number (1–200)                       | no       | `1`     |
+| `target_interviews`         | number (1–200)                       | no       | `5`     |
+| `is_consent_modal_enabled`  | boolean                              | no       | `false` |
+| `consent_text`              | string (max 5000)                    | no       |         |
+| `enable_continue_call`      | boolean                              | no       | `false` |
 | `languages`                 | string[]                             | no       |         |
 | `duration_minutes`          | number (5–65)                        | no       | `12`    |
 | `interview_mode`            | `voice \| text \| voice_and_text`    | no       | `voice` |
@@ -286,7 +290,7 @@ Create an AI-moderated interview study to learn why users churn, drop off in onb
 | `metadata`                  | object                               | no       |         |
 | `study_media`               | object                               | no       |         |
 
-One locale turns the language picker off; two or more turn it on. Research goal cannot be changed after create.
+One locale turns the language picker off; two or more turn it on. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `title` is optional on create (max 100 characters; omitted titles come from the goal). `target_interviews` defaults to 5. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview. `is_link_disabled` true stops new interviews and frees an open-study slot.
 
 **study_media** (optional). Visual stimulus shown during all interview questions:
 
@@ -302,7 +306,7 @@ One locale turns the language picker off; two or more turn it on. Research goal 
 
 ### `update_study`
 
-Update an interview study: slots, guide questions, intro, languages, voice, or an image or Figma prototype shown to participants. Returns the updated study. `key_research_goal` cannot be changed. `is_link_disabled` true stops new interviews and keeps recordings. One locale hides the language picker; two or more show it. Query parameters on `interview_link` are ignored until `enable_link_context` is true. `study_media` null clears media. API errors include `http_status`. Does not dry-run the guide or invite a participant.
+Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, `credits_reserved`, and `credits_remaining`. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `is_link_disabled` true stops new interviews and keeps recordings. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on `interview_link` are ignored until `enable_link_context` is true. `study_media` null clears media. API errors include `http_status`. Does not dry-run the guide or invite a participant.
 
 | Field                    | Type                              | Required |
 | ------------------------ | --------------------------------- | -------- |
@@ -369,7 +373,7 @@ Sends `study_id` only. It does not send `call_ids`. A non-null `suggested_edits`
 
 ### `delete_study`
 
-Permanently delete an interview study, its recordings, and unused reserved credits. Cannot be undone. Does not delete in-product research triggers.
+Permanently delete an interview study, its recordings, and unused reserved credits. This also frees an open-study slot. Cannot be undone. Does not delete in-product research triggers.
 
 | Field      | Type        | Required |
 | ---------- | ----------- | -------- |
@@ -383,7 +387,7 @@ Permanently delete an interview study, its recordings, and unused reserved credi
 | `get_trigger_sdk_setup`    | Snippet for product events (failed action, onboarding, churn). `install_snippet`, `identify_snippet`, `allowlist_update_snippet`. No secret keys |
 | `list_trigger_events`      | Product event names from the last 30 days. A trigger accepts only an observed name |
 | `get_trigger_event_schema` | Fields on one product event, with types and sample values. Exact, case-sensitive, type-sensitive |
-| `list_studies`             | Existing interview studies: `study_id`, `interview_link` (`https://app.usercall.co/interview/...`), `interview_mode`, `trigger_eligible` |
+| `list_studies`             | Existing interview studies: `title`, `status`, `completed_interviews`, `open_studies`, `open_study_limit`, `interview_link`, `trigger_eligible` |
 | `create_research_trigger`  | Paused invite after a product moment (failed action, churn, onboarding). Returns `activation_url` |
 | `list_research_triggers`   | In-product triggers with status and `activation_url` |
 | `get_research_trigger`     | One trigger: who it invites, `activation_url`, invite and interview counts. No themes or quotes |
