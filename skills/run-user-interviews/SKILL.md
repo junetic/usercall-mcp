@@ -27,7 +27,7 @@ Use the Usercall MCP (`usercall`) to create a study, share the interview link, t
 
 ## Constraints
 
-- One active agent study per personal Usercall account.
+- A free account holds 5 open studies; paid plans hold 25. `is_link_disabled: true` or `delete_study` frees a slot.
 - `interview_mode`: `voice` (default), `text`, or `voice_and_text`.
 - `languages`: optional locale list. One locale turns the language picker off; two or more turn it on.
 - A simulation is not an interview and does not change `completed_interviews`. Cap is 5 simulations per account per UTC day; a 429 means stop for the day.

@@ -337,7 +337,7 @@ async function connectStudyServer(
 }
 
 test("the stdio server registers every study and trigger tool", async () => {
-  assert.equal(manifest.tools.length, 17);
+  assert.equal(manifest.tools.length, 18);
   const client = await connectStudyServer(async () => new Response("{}"));
 
   const instructions = client.getInstructions();
@@ -346,7 +346,7 @@ test("the stdio server registers every study and trigger tool", async () => {
   assert.equal(instructions, SERVER_INSTRUCTIONS);
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 18);
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     manifest.tools.map((tool) => tool.name).sort(),
@@ -362,7 +362,7 @@ test("the stdio server registers every study and trigger tool", async () => {
       expected.annotations.destructiveHint,
       expected.name,
     );
-    assert.equal(tool?.annotations?.openWorldHint, false, expected.name);
+    assert.equal(tool?.annotations?.openWorldHint, expected.annotations.openWorldHint, expected.name);
   }
 });
 
@@ -469,6 +469,7 @@ const HOSTED_WORKFLOW_QUESTION_KEYS = [
   "customTransitionCondition",
   "followUpCount",
   "followUpPrompt",
+  "follow_up_depth",
   "id",
   "instructionType",
   "isAdaptive",

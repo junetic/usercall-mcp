@@ -239,14 +239,18 @@ study_media:
 
 ### `create_study`
 
-Create an interview study when you already know what happened and still need to learn why. Returns `study_id` and `interview_link`. Do not share the link yet. Call `list_studies` first and reuse a study that already asks this question. `key_research_goal` is required. `business_context` is optional. One active agent study per account. On 402, surface `checkout_url` to a human. This does not run the interview. Call `simulate_interview` next.
+Create an interview study when you already know what happened and still need to learn why. Returns `study_id` and `interview_link`. Do not share the link yet. Call `list_studies` first and reuse a study that already asks this question. `key_research_goal` is required. `business_context` is optional. A free account holds 5 open studies; paid plans hold 25. On 402, surface `checkout_url` to a human. This does not run the interview. Call `simulate_interview` next.
 
 | Field                       | Type                                 | Required | Default |
 | --------------------------- | ------------------------------------ | -------- | ------- |
 | `key_research_goal`         | string (5–2000)                      | yes      |         |
+| `title`                     | string (1–100)                       | no       | goal    |
 | `business_context`          | string (5–2000)                      | no       |         |
 | `additional_context_prompt` | string                               | no       |         |
-| `target_interviews`         | number (1–200)                       | no       | `1`     |
+| `target_interviews`         | number (1–200)                       | no       | `5`     |
+| `is_consent_modal_enabled`  | boolean                              | no       | `false` |
+| `consent_text`              | string (max 5000)                    | no       |         |
+| `enable_continue_call`      | boolean                              | no       | `false` |
 | `languages`                 | string[]                             | no       |         |
 | `duration_minutes`          | number (5–65)                        | no       | `12`    |
 | `interview_mode`            | `voice \| text \| voice_and_text`    | no       | `voice` |
@@ -256,7 +260,7 @@ Create an interview study when you already know what happened and still need to 
 | `metadata`                  | object                               | no       |         |
 | `study_media`               | object                               | no       |         |
 
-One locale turns the language picker off; two or more turn it on. Research goal cannot be changed after create.
+One locale turns the language picker off; two or more turn it on. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `title` is optional on create (max 100 characters; omitted titles come from the goal). `target_interviews` defaults to 5. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview. `is_link_disabled` true stops new interviews and frees an open-study slot.
 
 **study_media** (optional). Visual stimulus shown during all interview questions:
 
@@ -272,7 +276,7 @@ One locale turns the language picker off; two or more turn it on. Research goal 
 
 ### `update_study`
 
-Edit an existing study's slots, interview mode, languages, voice, link context, guide text, questions, or media. Use this after `review_study` or a failed simulation names a guide change, or when the link is disabled and you are about to share. You cannot change `key_research_goal`. One locale turns the language picker off. Two or more turn it on. Query params on `interview_link` are ignored until `enable_link_context` is true. Call `simulate_interview` again before sharing.
+Edit an existing study's title, slots, duration, research goal, consent, resume, interview mode, languages, voice, link on or off, guide text, questions, or media. Use this after `review_study` or a failed simulation names a guide change, or when the link is disabled and you are about to share. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. One locale turns the language picker off. Two or more turn it on. Query params on `interview_link` are ignored until `enable_link_context` is true. Call `simulate_interview` again before sharing.
 
 | Field                    | Type                              | Required |
 | ------------------------ | --------------------------------- | -------- |
@@ -340,7 +344,7 @@ Sends `study_id` only. It does not send `call_ids`.
 
 ### `delete_study`
 
-Permanently delete a study when it asks the wrong question or you must free the one active agent study. This cannot be undone. To stop new interviews without deleting evidence, call `update_study` with `is_link_disabled` true. This does not delete a research trigger.
+Permanently delete a study when it asks the wrong question or you must free an open-study slot. This cannot be undone. To stop new interviews without deleting evidence, call `update_study` with `is_link_disabled` true. This does not delete a research trigger.
 
 | Field      | Type        | Required |
 | ---------- | ----------- | -------- |

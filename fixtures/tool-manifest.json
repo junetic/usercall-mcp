@@ -36,20 +36,25 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
-        "openWorldHint": false
+        "idempotentHint": false,
+        "openWorldHint": true
       },
       "input_keys": [
         "additional_context_prompt",
         "business_context",
+        "consent_text",
         "custom_link_variables",
         "duration_minutes",
+        "enable_continue_call",
         "enable_link_context",
         "interview_mode",
+        "is_consent_modal_enabled",
         "key_research_goal",
         "languages",
         "metadata",
         "study_media",
         "target_interviews",
+        "title",
         "voice_gender"
       ],
       "required": [
@@ -96,6 +101,20 @@
       ],
       "required": [
         "trigger_id"
+      ]
+    },
+    {
+      "name": "get_study_preview",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "input_keys": [
+        "study_id"
+      ],
+      "required": [
+        "study_id"
       ]
     },
     {
@@ -199,6 +218,7 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       },
       "input_keys": [
@@ -228,7 +248,7 @@
       "name": "update_research_trigger",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "input_keys": [
@@ -259,20 +279,26 @@
       "name": "update_study",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "input_keys": [
         "ai_agent_intro_message",
+        "consent_text",
         "custom_link_variables",
+        "duration_minutes",
+        "enable_continue_call",
         "enable_link_context",
         "interview_mode",
+        "is_consent_modal_enabled",
         "is_link_disabled",
         "key_learning_goals",
+        "key_research_goal",
         "languages",
         "study_id",
         "study_media",
         "target_interviews",
+        "title",
         "voice_gender",
         "workflow_end_message",
         "workflow_questions"

@@ -266,7 +266,7 @@ export const TRIGGER_TOOL_CATALOG: TriggerToolMeta[] = [
     name: "list_studies",
     title: "List studies",
     description:
-      "List studies before you create one. Use this to reuse a study_id and interview_link, or to pick a study for a trigger. Reuse a study that already asks the question. trigger_eligible is false when the study has no interview link. Call create_study only when none of these studies fit. This does not create or edit a study.",
+      "List studies before you create one. Returns title, created_at, status, completed_interviews, and link_disabled for each study, plus open_studies and open_study_limit. Use this to reuse a study_id and interview_link, or to pick a study for a trigger. Reuse a study that already asks the question. trigger_eligible is false when the study has no interview link. Call create_study only when none of these studies fit. This does not create or edit a study.",
     annotations: readOnly,
   },
   {
@@ -295,7 +295,7 @@ export const TRIGGER_TOOL_CATALOG: TriggerToolMeta[] = [
     title: "Update a research trigger",
     description:
       "Edit a trigger's targeting, sampling, cooldown, daily cap, intercept copy, or delivery. Use this to change who is invited or to pause a trigger. Never set status to active. That returns 409 with activation_url for a human. Editing an active trigger pauses it until a human re-approves. This does not activate a trigger. To delete it, call delete_research_trigger.",
-    annotations: write,
+    annotations: { ...write, destructiveHint: true },
   },
   {
     name: "delete_research_trigger",
