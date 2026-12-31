@@ -1021,31 +1021,47 @@ test("list_interviews lists with filters and reads one interview by call_id", as
 
   for (const args of [
     {},
-    { external_id: "cus_1", email: "a+b@example.com", completed_only: true, limit: 5, offset: 0 },
+    {
+      external_id: "cus_1",
+      email: "a+b@example.com",
+      customer_profile: "a & b",
+      product_or_feature: "billing",
+      journey_moment: "cancelled",
+      created_after: "2026-01-05T10:00:00+09:00",
+      created_before: "2026-02-01",
+      min_length_seconds: 60,
+      completed_only: true,
+      sort_by: "duration_asc",
+      limit: 5,
+      offset: 0,
+    },
     { call_id: "call_abc-1", limit: 5 },
   ]) {
-    const response = await client.callTool({
+    const response = (await client.callTool({
       name: "list_interviews",
       arguments: { study_id: STUDY_ID, ...args },
-    });
+    })) as { isError?: boolean; content: Array<{ text: string }> };
     assert.notEqual(response.isError, true);
+    assert.deepEqual(JSON.parse(response.content[0]?.text ?? "{}"), { total: 0, interviews: [] });
   }
 
   assert.deepEqual(
     calls.map((call) => call.url),
     [
       base,
-      `${base}?external_id=cus_1&email=a%2Bb%40example.com&completed_only=true&limit=5&offset=0`,
+      `${base}?external_id=cus_1&email=a%2Bb%40example.com&customer_profile=a+%26+b&product_or_feature=billing&journey_moment=cancelled&created_after=2026-01-05T10%3A00%3A00%2B09%3A00&created_before=2026-02-01&min_length_seconds=60&completed_only=true&sort_by=duration_asc&limit=5&offset=0`,
       `${base}/call_abc-1`,
     ],
   );
   assert.ok(calls.every((call) => (call.method ?? "GET") === "GET"));
 
-  const traversal = await client.callTool({
-    name: "list_interviews",
-    arguments: { study_id: STUDY_ID, call_id: ".." },
-  });
-  assert.equal(traversal.isError, true);
+  for (const rejected of [{ call_id: ".." }, { externalId: "cus_1" }]) {
+    const response = await client.callTool({
+      name: "list_interviews",
+      arguments: { study_id: STUDY_ID, ...rejected },
+    });
+    assert.equal(response.isError, true, JSON.stringify(rejected));
+  }
   assert.equal(calls.length, 3);
 });
 
