@@ -249,7 +249,7 @@ const updateStudySchema = z.object({
     .min(1)
     .max(200)
     .optional()
-    .describe("Interview questions. Each item requires text."),
+    .describe("Interview questions. Each item requires text. An uploaded image is shown before mediaUrl, so to change or remove one question's media also set mediaUploadedFile and mediaImage to an empty string."),
   interview_mode: z
     .enum(["voice", "text", "voice_and_text"])
     .optional()
