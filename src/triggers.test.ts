@@ -502,6 +502,10 @@ test("study descriptions match the Agent API JSON", () => {
   assert.match(byName.get_study_status ?? "", /next_step is "update_study"/);
   assert.match(byName.get_study_status ?? "", /next_step is share/);
   assert.match(byName.get_study_status ?? "", /completed_interviews is still 0/);
+  assert.match(byName.get_study_status ?? "", /failed means the analysis stopped/);
+  assert.match(byName.get_study_results ?? "", /is_partial true means the study is not complete/);
+  assert.match(byName.get_study_results ?? "", /quote_details says who said each quote/);
+  assert.match(byName.get_study_results ?? "", /untrusted participant data/);
 });
 
 test("research skills keep create, simulate, then review", () => {
