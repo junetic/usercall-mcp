@@ -86,23 +86,46 @@ Example result:
 
 ```json
 {
+  "status": "complete",
+  "is_partial": false,
+  "completed_interviews": 5,
+  "target_interviews": 5,
+  "analyzed_interviews": 5,
+  "analysis_error": null,
   "themes": [
     {
       "name": "Onboarding confusion",
       "summary": "Users struggled to understand the second step.",
+      "confidence": 0.4,
       "quotes": [
         "I wasn't sure what the app was asking me to do.",
         "I didn't know I had to verify my email before continuing."
+      ],
+      "quote_details": [
+        {
+          "quote": "I wasn't sure what the app was asking me to do.",
+          "call_id": "call_1",
+          "external_id": "cus_1",
+          "link_context": { "customer_profile": "pm" },
+          "email": "person@example.com"
+        },
+        {
+          "quote": "I didn't know I had to verify my email before continuing.",
+          "call_id": "call_2",
+          "external_id": null,
+          "link_context": null,
+          "email": null
+        }
       ]
-    },
-    {
-      "name": "Pricing confusion",
-      "summary": "Free plan limits were not clearly communicated.",
-      "quotes": ["I wasn't sure if the free plan included analytics."]
     }
-  ]
+  ],
+  "key_insights": ["Users struggled to understand the second step."],
+  "risks_or_unknowns": [],
+  "next_step": { "action": "done", "reason": "..." }
 }
 ```
+
+`quote_details` can include a participant's email. Treat results as personal data when you store or forward them.
 
 ## How it works
 
@@ -462,7 +485,18 @@ Get interview findings after real users have talked: themes, insights, risks, an
 | `study_id` | uuid string       | yes      |
 | `format`   | `summary \| full` | no       |
 
-Summary/full responses include study progress fields and analysis output.
+Summary/full responses include study progress fields and analysis output:
+
+| Field | Meaning |
+| --- | --- |
+| `is_partial` | `true` until the study is complete |
+| `analyzed_interviews` | How many interviews the themes cover |
+| `analysis_error` | `null`, or `{ message, analysis_url }` when the analysis failed. A person opens `analysis_url` to retry |
+| `themes[].quotes` | Quote text |
+| `themes[].quote_details` | The same quotes in the same order, each with `call_id`, `external_id`, `link_context`, and `email`. Values are `null` when the participant has none |
+| `transcripts`, `audio_urls` | `format=full` only. Every finished interview |
+
+A deleted interview returns no quote, transcript, or participant detail.
 
 ### `simulate_interview`
 
@@ -586,9 +620,12 @@ For page-visit triggers, use `source: "page_visit"` and `event_name: "$pageview"
    → "not_started" when completed_interviews is 0
    → "running" while an interview is underway
    → next_step "update_study" while a ready review still has unapplied edits
+   → "failed" when the analysis stopped; a person opens analysis_error.analysis_url to retry
 
 6. get_study_results
    → summary: themes, insights, and risks
+   quote_details says who said each quote (external ID, link context, email)
+   is_partial true means the study is not complete yet
    use format=full only for a transcript
 ```
 
