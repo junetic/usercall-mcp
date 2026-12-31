@@ -265,7 +265,7 @@ study_media:
 
 ### Edit one question safely
 
-`update_study` replaces the whole question list. Start from the list `get_study_preview` returns, so no question or setting is lost.
+`update_study` replaces the whole question list. Start from the list `get_study_preview` returns, so no question or setting is lost. `follow_up_depth` is an input shortcut that sets `followUpCount` and `isAdaptive`. The preview returns those two, so leave the shortcut out when you send the list back.
 
 ```
 1. get_study_preview
