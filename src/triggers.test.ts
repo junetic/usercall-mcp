@@ -862,6 +862,57 @@ test("the README one-question example sends every setting update_study accepts",
   );
 });
 
+test("setup settings are forwarded, and a read-only setting reaches the API, which rejects it", async () => {
+  const bodies: unknown[] = [];
+  const settings = {
+    enable_interview_extension: true,
+    extension_target_minutes: 10,
+    extension_max_questions: 6,
+    auto_analyze_on_completion: true,
+    completion_min_seconds: 45,
+    completion_message: "Code: THANKS",
+    email_collection: "start",
+    email_collection_message: "For the gift card",
+    link_context_background_only: false,
+  };
+  const client = await connectStudyServer(async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    bodies.push(body);
+    return "is_screen_recording_enabled" in body
+      ? new Response(JSON.stringify({ error: "read_only_setting", message: "read only" }), { status: 400 })
+      : new Response(JSON.stringify({ study_id: STUDY_ID }), { status: 200 });
+  });
+
+  await client.callTool({ name: "update_study", arguments: { study_id: STUDY_ID, ...settings } });
+  await client.callTool({
+    name: "create_study",
+    arguments: { key_research_goal: "Why do people leave onboarding?", ...settings },
+  });
+  assert.deepEqual(bodies, [settings, { key_research_goal: "Why do people leave onboarding?", ...settings }]);
+
+  await client.callTool({ name: "update_study", arguments: { study_id: STUDY_ID, title: "New title" } });
+  assert.deepEqual(bodies[2], { title: "New title" });
+
+  for (const call of [
+    { name: "update_study", arguments: { study_id: STUDY_ID, is_screen_recording_enabled: true } },
+    {
+      name: "create_study",
+      arguments: { key_research_goal: "Why do people leave onboarding?", is_screen_recording_enabled: true },
+    },
+  ]) {
+    const rejected = (await client.callTool(call)) as { isError?: boolean; content: Array<{ text: string }> };
+    assert.equal(rejected.isError, true, call.name);
+    assert.match(rejected.content[0]?.text ?? "", /read_only_setting/, call.name);
+  }
+});
+
+test("create and update say that auto-analyze can spend credits", () => {
+  for (const name of ["create_study", "update_study"]) {
+    const tool = STUDY_TOOL_CATALOG.find((entry) => entry.name === name);
+    assert.match(tool?.description ?? "", /auto_analyze_on_completion can spend credits/, name);
+  }
+});
+
 test("update_study passes API errors through", async () => {
   const client = await connectStudyServer(async () =>
     new Response(
