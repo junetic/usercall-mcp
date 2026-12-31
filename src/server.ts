@@ -334,7 +334,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "update_study",
     title: "Update an interview study",
     description:
-      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media null clears media. API errors include http_status. Does not dry-run the guide or invite a participant.",
+      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media replaces media on every question, including an image uploaded in the app; null clears it. workflow_questions replaces the whole list, and a setting left out of a question goes back to its default, so start from the workflow_questions the study preview returns. API errors include http_status. Does not dry-run the guide or invite a participant.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -390,7 +390,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "get_study_preview",
     title: "Preview the respondent page",
     description:
-      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
+      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. workflow_questions is the full guide, with every setting of each question. To edit the guide, change one question there and send the whole list back in a study update. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,

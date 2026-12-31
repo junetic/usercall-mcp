@@ -324,7 +324,17 @@ Update an interview study: title, slots, duration, research goal, consent, resum
 | `custom_link_variables`  | `{ key, label?, default_value? }[]` | no     |
 | `study_media`            | object or `null`                  | no       |
 
-Pass `study_media: null` to clear media. The `study_media` object follows the same schema as in `create_study`.
+`study_media` replaces media on every question, including an image uploaded in the app. Pass `null` to clear it. The object follows the same schema as in `create_study`.
+
+`workflow_questions` replaces the whole list, and a setting left out of a question goes back to its default. To change one question, start from `workflow_questions` in `get_study_preview` and send the whole list back.
+
+### `get_study_preview`
+
+Read what a participant will see before anyone is invited, and read the guide before you edit it. `workflow_questions` has every setting of each question, in the shape `update_study` accepts. The response also has the title, intro, languages, duration, consent, and `interview_link`. Read-only.
+
+| Field      | Type   | Required |
+| ---------- | ------ | -------- |
+| `study_id` | string | yes      |
 
 ### `get_study_status`
 
