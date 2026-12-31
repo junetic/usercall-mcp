@@ -943,9 +943,30 @@ test("update_study passes API errors through", async () => {
   assert.deepEqual(payload.suggestions, ["Shorten question 2"]);
 });
 
-test("get_study_results returns the API payload without a quotes note", async () => {
+test("get_study_results returns the API payload unchanged", async () => {
+  const apiPayload = {
+    status: "running",
+    is_partial: true,
+    analyzed_interviews: 1,
+    analysis_error: null,
+    themes: [
+      {
+        name: "Setup friction",
+        quotes: ["I got stuck."],
+        quote_details: [
+          {
+            quote: "I got stuck.",
+            call_id: "call-1",
+            external_id: "cus_1",
+            link_context: { customer_profile: "pm" },
+            email: "ada@example.com",
+          },
+        ],
+      },
+    ],
+  };
   const client = await connectStudyServer(async () =>
-    new Response(JSON.stringify({ themes: [] }), { status: 200 }),
+    new Response(JSON.stringify(apiPayload), { status: 200 }),
   );
   const result = (await client.callTool({
     name: "get_study_results",
@@ -953,7 +974,25 @@ test("get_study_results returns the API payload without a quotes note", async ()
   })) as { isError?: boolean; content: Array<{ text: string }> };
 
   assert.notEqual(result.isError, true);
-  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), { themes: [] });
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), apiPayload);
+});
+
+test("get_study_status passes a failed analysis through as a normal result", async () => {
+  const apiPayload = {
+    status: "failed",
+    analysis_error: { message: "The analysis stopped before it finished.", analysis_url: "https://app.usercall.test/p" },
+    next_step: { action: "ask_person_to_retry_analysis" },
+  };
+  const client = await connectStudyServer(async () =>
+    new Response(JSON.stringify(apiPayload), { status: 200 }),
+  );
+  const result = (await client.callTool({
+    name: "get_study_status",
+    arguments: { study_id: STUDY_ID },
+  })) as { isError?: boolean; content: Array<{ text: string }> };
+
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), apiPayload);
 });
 
 test("simulate_interview starts with POST and reads with GET without polling", async () => {
