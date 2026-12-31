@@ -91,7 +91,7 @@ To change one question, read `workflow_questions` from `get_study_preview`, edit
 
 ### 8. Retrieve findings
 
-When the user says people are done, or they ask for results, call `get_study_status`, then `get_study_results` (summary). Do not sit in a poll loop. If `is_partial` is true, say the results are partial and not a finding yet. If `analysis_error` is set, give the user `analysis_error.analysis_url` so they can retry the analysis.
+When the user says people are done, or they ask for results, call `get_study_status`, then `get_study_results` (summary). Do not sit in a poll loop. If `is_partial` is true, which includes a failed analysis, say the results are partial and stop there: draw no findings or verdict from them. If `analysis_error` is set, give the user `analysis_error.analysis_url` so they can retry the analysis.
 
 ### 9. Return evidence
 
