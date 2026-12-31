@@ -106,5 +106,5 @@ If interviews are still incomplete, say what is pending. Do not pretend the assu
 
 - Do not treat a practice run as real user validation.
 - Do not turn an invite on or message customers without the user.
-- Prefer summary results. They already include quotes and who said them. Open a full transcript only for context around a quote.
+- Prefer summary results. They already include quotes and who said them. Open a full transcript only for context around a quote. `list_interviews` with a `call_id` reads one transcript.
 - If credits are short (HTTP 402), share the checkout link and stop.

@@ -193,6 +193,33 @@
       "required": []
     },
     {
+      "name": "list_interviews",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "input_keys": [
+        "call_id",
+        "completed_only",
+        "created_after",
+        "created_before",
+        "customer_profile",
+        "email",
+        "external_id",
+        "journey_moment",
+        "limit",
+        "min_length_seconds",
+        "offset",
+        "product_or_feature",
+        "sort_by",
+        "study_id"
+      ],
+      "required": [
+        "study_id"
+      ]
+    },
+    {
       "name": "list_research_triggers",
       "annotations": {
         "readOnlyHint": true,
