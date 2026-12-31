@@ -543,6 +543,22 @@ test("research skills say how to change a question's uploaded image", () => {
   }
 });
 
+test("research skills draw no findings from partial or failed results", () => {
+  for (const [name, guard] of [
+    ["run-user-research", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["investigate-product-friction", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["validate-with-users", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["investigate-user-behavior", /When status is complete, call `get_study_results`/],
+  ] as const) {
+    const skill = readFileSync(
+      new URL(`../skills/${name}/SKILL.md`, import.meta.url),
+      "utf8",
+    );
+    assert.match(skill, guard, name);
+    assert.match(skill, /analysis_error\.analysis_url/, name);
+  }
+});
+
 test("fixtures/tools-list.json matches initialize instructions and listTools", async () => {
   const dump = JSON.parse(
     readFileSync(new URL("../fixtures/tools-list.json", import.meta.url), "utf8"),
