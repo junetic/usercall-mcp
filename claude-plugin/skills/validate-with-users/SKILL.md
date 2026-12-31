@@ -82,6 +82,8 @@ Confirm the assumption, research goal, media (if any), interview count, and who 
 
 `list_studies` → `create_study` (with media if approved) → `simulate_interview` → optional `review_study` / `update_study` → paused invite or share the link.
 
+To change one question, read `workflow_questions` from `get_study_preview`, edit that question, and send the whole list to `update_study`.
+
 `simulate_interview` is a practice run of the questions. Do not treat it as validation. Do not ship the gated change until real findings return, unless the user explicitly accepts that risk.
 
 ### 8. Retrieve findings

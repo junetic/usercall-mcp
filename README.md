@@ -263,6 +263,65 @@ study_media:
   description: "New onboarding flow concept"
 ```
 
+### Edit one question safely
+
+`update_study` replaces the whole question list. Start from the list `get_study_preview` returns, so no question or setting is lost.
+
+```
+1. get_study_preview
+   study_id
+   → workflow_questions: every question with all of its settings
+
+2. Change the text of one question. Leave its other settings and every other question as they are.
+
+3. update_study
+   study_id
+   workflow_questions: the whole list
+```
+
+For example, to reword the first of two questions:
+
+```json
+{
+  "study_id": "<study_id>",
+  "workflow_questions": [
+    {
+      "id": "question_1",
+      "text": "What were you trying to finish when you left?",
+      "followUpCount": 2,
+      "isAdaptive": false,
+      "followUpPrompt": "Ask what they expected.",
+      "instructionType": "prompt",
+      "customTransitionCondition": "",
+      "isClosedEnded": false,
+      "order": 0,
+      "mediaType": "image",
+      "mediaUrl": "https://example.com/screen.png",
+      "mediaUploadedFile": "",
+      "mediaDescription": "The setup screen",
+      "mediaImage": ""
+    },
+    {
+      "id": "question_2",
+      "text": "Did you come back later?",
+      "followUpCount": 0,
+      "isAdaptive": false,
+      "followUpPrompt": "",
+      "instructionType": "static_text",
+      "customTransitionCondition": "",
+      "isClosedEnded": true,
+      "closedEndedType": "yes_no",
+      "order": 1,
+      "mediaType": "none",
+      "mediaUrl": "",
+      "mediaUploadedFile": "",
+      "mediaDescription": "",
+      "mediaImage": ""
+    }
+  ]
+}
+```
+
 ---
 
 ## Tools
@@ -468,6 +527,7 @@ For page-visit triggers, use `source: "page_visit"` and `event_name: "$pageview"
    study_id
    → findings, plus suggested_edits (an update_study body, or null)
    send suggested_edits to update_study as-is; nothing is applied for you
+   to change one question yourself, see "Edit one question safely"
 
 4. Share interview_link with participants
    (email, Slack, in-product prompt, etc.)

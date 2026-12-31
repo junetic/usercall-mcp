@@ -85,6 +85,8 @@ Follow the same safe order as other Usercall skills:
 
 `list_studies` → `create_study` → `simulate_interview` → optional `review_study` / `update_study` → paused invite or share `interview_link`.
 
+To change one question, read `workflow_questions` from `get_study_preview`, edit that question, and send the whole list to `update_study`.
+
 `simulate_interview` is a practice run. Do not present it as findings. Do not sit in a poll loop waiting for real interviews.
 
 ### 8. Retrieve findings
