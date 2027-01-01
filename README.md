@@ -348,8 +348,19 @@ Create an AI-moderated interview study to learn why users churn, drop off in onb
 | `custom_link_variables`     | `{ key, label?, default_value? }[]`  | no       |         |
 | `metadata`                  | object                               | no       |         |
 | `study_media`               | object                               | no       |         |
+| `enable_interview_extension` | boolean | no | `false` |
+| `extension_target_minutes` | number (1–65) | no | `duration_minutes` once the extension is on |
+| `extension_max_questions` | number (1–8) | no | `4` |
+| `auto_analyze_on_completion` | boolean, can spend credits | no | `false` |
+| `completion_min_seconds` | number or `null` | no | `60` |
+| `completion_message` | string (max 2000) or `null` | no |  |
+| `email_collection` | `start \| end \| none` | no | `end` |
+| `email_collection_message` | string (max 200) or `null` | no |  |
+| `link_context_background_only` | boolean | no | `true` |
 
 One locale turns the language picker off; two or more turn it on. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `title` is optional on create (max 100 characters; omitted titles come from the goal). `target_interviews` defaults to 5. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview. `is_link_disabled` true stops new interviews and frees an open-study slot.
+
+[Setup settings](#setup-settings) explains the interview extension, auto-analyze, completion, email, and silent link context fields.
 
 **study_media** (optional). Visual stimulus shown during all interview questions:
 
@@ -365,7 +376,7 @@ One locale turns the language picker off; two or more turn it on. `duration_minu
 
 ### `update_study`
 
-Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, `credits_reserved`, and `credits_remaining`. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `is_link_disabled` true stops new interviews and keeps recordings. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on `interview_link` are ignored until `enable_link_context` is true. `study_media` null clears media. API errors include `http_status`. Does not dry-run the guide or invite a participant.
+Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, `credits_reserved`, and `credits_remaining`. `duration_minutes` can change at any time. `key_research_goal` can change before the first real interview and rebuilds the guide on the same link. `is_link_disabled` true stops new interviews and keeps recordings. `is_consent_modal_enabled` shows consent. `enable_continue_call` resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on `interview_link` are ignored until `enable_link_context` is true. `study_media` null clears media. API errors include `http_status`. Does not dry-run the guide or invite a participant. `auto_analyze_on_completion` can spend credits.
 
 | Field                    | Type                              | Required |
 | ------------------------ | --------------------------------- | -------- |
@@ -382,6 +393,17 @@ Update an interview study: title, slots, duration, research goal, consent, resum
 | `enable_link_context`    | boolean                           | no       |
 | `custom_link_variables`  | `{ key, label?, default_value? }[]` | no     |
 | `study_media`            | object or `null`                  | no       |
+| `enable_interview_extension` | boolean | no |
+| `extension_target_minutes` | number (1–65) | no |
+| `extension_max_questions` | number (1–8) | no |
+| `auto_analyze_on_completion` | boolean, can spend credits | no |
+| `completion_min_seconds` | number or `null` | no |
+| `completion_message` | string (max 2000) or `null` | no |
+| `email_collection` | `start \| end \| none` | no |
+| `email_collection_message` | string (max 200) or `null` | no |
+| `link_context_background_only` | boolean | no |
+
+A setting left out stays as it is. [Setup settings](#setup-settings) explains the last nine fields and their limits. A title change keeps a company name set in the app. Voice gender and language changes keep the current voice when it already fits. `interview_mode: "text"` turns off screen capture and phone calls, and `voice_and_text` is rejected while screen capture is on.
 
 `study_media` replaces media on every question, including an image uploaded in the app. Pass `null` to clear it. The object follows the same schema as in `create_study`.
 
@@ -389,11 +411,37 @@ Update an interview study: title, slots, duration, research goal, consent, resum
 
 ### `get_study_preview`
 
-Read what a participant will see before anyone is invited, and read the guide before you edit it. `workflow_questions` has every setting of each question, in the shape `update_study` accepts. A basic study question under five characters is left out of the preview and is not sent back. The response also has the title, intro, languages, duration, consent, and `interview_link`. Read-only.
+Read what a participant will see before anyone is invited, and read the guide before you edit it. `workflow_questions` has every setting of each question, in the shape `update_study` accepts. A basic study question under five characters is left out of the preview and is not sent back. The response also has the title, intro, languages, duration, consent, and `interview_link`, and every [setup setting](#setup-settings). Read-only.
 
 | Field      | Type   | Required |
 | ---------- | ------ | -------- |
 | `study_id` | string | yes      |
+
+### Setup settings
+
+`create_study` and `update_study` accept these, and `get_study_preview` returns them. An update changes only the settings it sends.
+
+| Setting | Default on create | What it does and its limits |
+| --- | --- | --- |
+| `enable_interview_extension` | `false` | When a voice interview finishes early, the interviewer asks extra follow-ups until `extension_target_minutes`. Needs voice and a question guide. |
+| `extension_target_minutes` | `duration_minutes` once the extension is on | Whole minutes, at most `duration_minutes`. A shorter interview lowers it to fit. The interviewer treats a target under 5 minutes as 5. |
+| `extension_max_questions` | `4` | 1–8 extra questions. |
+| `auto_analyze_on_completion` | `false` | Starts analysis on its own when the study reaches `target_interviews`. **This can spend credits.** Reading the status or the results of a study that reached its target also starts analysis, with this on or off. |
+| `completion_min_seconds` | `60`, or `null` when `enable_continue_call` is true | How long a voice interview must last before the participant is confirmed as finished. At most 60 on a study created through the API or MCP, and at most the interview length on a study made in the app. `update_study` rejects a shorter `duration_minutes` while the stored minimum is longer than it, unless the same call lowers or removes the minimum. `null` removes it and clears `completion_message`. |
+| `completion_message` | none | Shown after an interview that meets `completion_min_seconds`, such as a reward code or one `https://` link. A message that starts with `https://` is shown as one link, so send only the address. When the participant finished the guide, `workflow_end_message` is shown in its place. |
+| `email_collection` | `end` | When to ask for an email: `start`, `end`, or `none`. |
+| `email_collection_message` | none | Shown with the email question. Needs `email_collection: "start"`. |
+| `link_context_background_only` | `true` | The interviewer uses link context silently. `false` lets it mention the context. Works when `enable_link_context` is true. |
+
+Turning on `enable_continue_call` removes the default 60-second minimum, because an interview past the minimum counts as finished and cannot resume. Send `completion_min_seconds` in the same request to keep one.
+
+These are read only. `get_study_preview` and `update_study` return them, and sending one is rejected with `read_only_setting`. Change them in the study setup in the app.
+
+| Setting | True when |
+| --- | --- |
+| `is_screen_recording_enabled` | Screen capture is on. |
+| `outbound_callback_enabled` | Participants can ask for a phone call. Needs voice and an account with phone calls. |
+| `hide_powered_by_branding` | Usercall branding is hidden. Needs a Core, Pro, or Custom plan. |
 
 ### `get_study_status`
 

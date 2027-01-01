@@ -60,7 +60,57 @@ const customLinkVariablesSchema = z
   .max(10)
   .optional();
 
+const studySetupShape = {
+  enable_interview_extension: z.boolean()
+    .optional()
+    .describe(
+      "Ask extra follow-ups when a voice interview finishes before extension_target_minutes. Off by default. Needs voice.",
+    ),
+  extension_target_minutes: z.number().int().min(1).max(65)
+    .optional()
+    .describe(
+      "Length the extension aims for, at most duration_minutes. Turning the extension on without it uses duration_minutes.",
+    ),
+  extension_max_questions: z.number().int().min(1).max(8)
+    .optional()
+    .describe(
+      "Extra questions the extension may ask, 1 to 8. Defaults to 4.",
+    ),
+  auto_analyze_on_completion: z.boolean()
+    .optional()
+    .describe(
+      "Start analysis on its own when the study reaches target_interviews. Can spend credits. Off by default.",
+    ),
+  completion_min_seconds: z.number().int().min(1).max(3900).nullable()
+    .optional()
+    .describe(
+      "Seconds a voice interview must last before the participant is confirmed as finished. At most 60 on a study created through the API or MCP, and defaults to 60 there. null removes the minimum and completion_message.",
+    ),
+  completion_message: z.string().trim().max(2000).nullable()
+    .optional()
+    .describe(
+      "Text shown after an interview that meets completion_min_seconds, such as a reward code or one https link. A closing message replaces it when the guide was finished. An empty string clears it.",
+    ),
+  email_collection: z.enum(["start", "end", "none"])
+    .optional()
+    .describe(
+      "When to ask for an email: start, end, or none. Defaults to end.",
+    ),
+  email_collection_message: z.string().trim().max(200).nullable()
+    .optional()
+    .describe(
+      "Text shown with the email question. Needs email_collection start. Max 200 characters. An empty string clears it.",
+    ),
+  link_context_background_only: z.boolean()
+    .optional()
+    .describe(
+      "Keep link context silent: the interviewer uses it and does not say it back. Defaults to true.",
+    ),
+};
+
+/** Unknown keys pass through, so the Agent API can reject a read-only setting instead of this layer dropping it. */
 const createStudySchema = z.object({
+  ...studySetupShape,
   key_research_goal: z
     .string()
     .min(5)
@@ -117,7 +167,7 @@ const createStudySchema = z.object({
   custom_link_variables: customLinkVariablesSchema,
   metadata: z.record(z.string(), z.unknown()).optional(),
   study_media: studyMediaSchema.optional(),
-});
+}).passthrough();
 
 const workflowQuestionSchema = z
   .object({
@@ -198,6 +248,7 @@ const workflowQuestionSchema = z
   });
 
 const updateStudySchema = z.object({
+  ...studySetupShape,
   study_id: z.string().uuid(),
   title: z.string().trim().min(1).max(100).optional().describe("Respondent-facing title, max 100 characters."),
   duration_minutes: z
@@ -268,7 +319,7 @@ const updateStudySchema = z.object({
     .describe(
       "Visual stimulus shown during all interview questions (web participants only). Pass null to clear.",
     ),
-});
+}).passthrough();
 
 const studyIdSchema = z.object({
   study_id: z.string().uuid(),
@@ -326,7 +377,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "create_study",
     title: "Create an interview study",
     description:
-      "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required. It can change before the first real interview and rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. Does not run the interview or invite a participant. HTTP 402 includes checkout_url. HTTP 429 means the open-study cap is full.",
+      "Create an AI-moderated interview study to learn why users churn, drop off in onboarding, fail an action, or where a product assumption is wrong. Returns HTTP 201 with study_id, interview_link, title, credits_reserved, credits_remaining, open_studies, and open_study_limit. interview_link is an https://app.usercall.co/interview/ URL. Optional title, max 100 characters; an omitted title comes from key_research_goal. key_research_goal is required. It can change before the first real interview and rebuilds the guide on the same link. duration_minutes can change later. business_context is optional. Defaults: target_interviews 5, duration_minutes 12, interview_mode voice. A free account holds 5 open studies; paid plans hold 25. Up to 5 minutes reserves 5 credits per interview; the 12-minute default reserves 10. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview. Optional setup: interview extension, auto-analyze at the target, completion confirmation, email collection, and silent link context. auto_analyze_on_completion can spend credits and is off by default. Does not run the interview or invite a participant. HTTP 402 includes checkout_url. HTTP 429 means the open-study cap is full.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -338,7 +389,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "update_study",
     title: "Update an interview study",
     description:
-      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media replaces media on every question, including an image uploaded in the app; null clears it. workflow_questions replaces the whole list, and a setting left out of a question goes back to its default, so start from the workflow_questions the study preview returns. follow_up_depth is an input shortcut that sets followUpCount and isAdaptive; the preview returns those two, not the shortcut. API errors include http_status. Does not dry-run the guide or invite a participant.",
+      "Update an interview study: title, slots, duration, research goal, consent, resume, guide questions, intro, languages, voice, link on or off, or an image or Figma prototype. Returns the updated study, credits_reserved, and credits_remaining. duration_minutes can change at any time. key_research_goal can change before the first real interview and rebuilds the guide on the same link. is_link_disabled true stops new interviews and keeps recordings. is_consent_modal_enabled shows consent. enable_continue_call resumes a dropped voice interview, up to 2 times. One locale hides the language picker; two or more show it. Query parameters on interview_link are ignored until enable_link_context is true. study_media replaces media on every question, including an image uploaded in the app; null clears it. workflow_questions replaces the whole list, and a setting left out of a question goes back to its default, so start from the workflow_questions the study preview returns. follow_up_depth is an input shortcut that sets followUpCount and isAdaptive; the preview returns those two, not the shortcut. Setup settings: interview extension, auto-analyze at the target, completion confirmation, email collection, and silent link context. A setting left out stays as it is. auto_analyze_on_completion can spend credits. Screen capture, phone calls, and hidden branding are read only: the study preview shows them and an update that sends one is rejected. API errors include http_status. Does not dry-run the guide or invite a participant.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -394,7 +445,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "get_study_preview",
     title: "Preview the respondent page",
     description:
-      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. workflow_questions is the full guide, with every setting of each question. Follow-ups come back as followUpCount and isAdaptive, not as follow_up_depth, which is only an input shortcut for them. To edit the guide, change one question there and send the whole list back in a study update. A basic study question under five characters is left out of the preview and is not sent back. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
+      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. workflow_questions is the full guide, with every setting of each question. Follow-ups come back as followUpCount and isAdaptive, not as follow_up_depth, which is only an input shortcut for them. To edit the guide, change one question there and send the whole list back in a study update. Also returns the setup settings: resume, interview extension, auto-analyze, completion confirmation, email collection, link context, voice gender, and the read-only screen capture, phone call, and hidden branding settings. A basic study question under five characters is left out of the preview and is not sent back. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -567,7 +618,7 @@ export function createUsercallServer(config: UsercallServerConfig) {
     {
       title: createMeta.title,
       description: createMeta.description,
-      inputSchema: STUDY_TOOL_INPUT_SCHEMAS.create_study.shape,
+      inputSchema: STUDY_TOOL_INPUT_SCHEMAS.create_study,
       annotations: createMeta.annotations,
     },
     async (input) => {
@@ -599,7 +650,7 @@ export function createUsercallServer(config: UsercallServerConfig) {
     {
       title: updateMeta.title,
       description: updateMeta.description,
-      inputSchema: STUDY_TOOL_INPUT_SCHEMAS.update_study.shape,
+      inputSchema: STUDY_TOOL_INPUT_SCHEMAS.update_study,
       annotations: updateMeta.annotations,
     },
     async (input) => {
