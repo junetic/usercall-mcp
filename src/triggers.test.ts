@@ -337,7 +337,7 @@ async function connectStudyServer(
 }
 
 test("the stdio server registers every study and trigger tool", async () => {
-  assert.equal(manifest.tools.length, 18);
+  assert.equal(manifest.tools.length, 19);
   const client = await connectStudyServer(async () => new Response("{}"));
 
   const instructions = client.getInstructions();
@@ -365,7 +365,7 @@ test("the stdio server registers every study and trigger tool", async () => {
   }
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 18);
+  assert.equal(tools.length, 19);
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     manifest.tools.map((tool) => tool.name).sort(),
@@ -1009,6 +1009,77 @@ test("get_study_status passes a failed analysis through as a normal result", asy
 
   assert.notEqual(result.isError, true);
   assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), apiPayload);
+});
+
+test("list_interviews lists with filters and reads one interview by call_id", async () => {
+  const calls: Array<{ url: string; method?: string }> = [];
+  const client = await connectStudyServer(async (input, init) => {
+    calls.push({ url: String(input), method: init?.method });
+    return new Response(JSON.stringify({ total: 0, interviews: [] }), { status: 200 });
+  });
+  const base = `https://app.usercall.test/api/v1/agent/studies/${STUDY_ID}/calls`;
+
+  for (const args of [
+    {},
+    {
+      external_id: "cus_1",
+      email: "a+b@example.com",
+      customer_profile: "a & b",
+      product_or_feature: "billing",
+      journey_moment: "cancelled",
+      created_after: "2026-01-05T10:00:00+09:00",
+      created_before: "2026-02-01",
+      min_length_seconds: 60,
+      completed_only: true,
+      sort_by: "duration_asc",
+      limit: 5,
+      offset: 0,
+    },
+    { call_id: "call_abc-1", limit: 5 },
+  ]) {
+    const response = (await client.callTool({
+      name: "list_interviews",
+      arguments: { study_id: STUDY_ID, ...args },
+    })) as { isError?: boolean; content: Array<{ text: string }> };
+    assert.notEqual(response.isError, true);
+    assert.deepEqual(JSON.parse(response.content[0]?.text ?? "{}"), { total: 0, interviews: [] });
+  }
+
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      base,
+      `${base}?external_id=cus_1&email=a%2Bb%40example.com&customer_profile=a+%26+b&product_or_feature=billing&journey_moment=cancelled&created_after=2026-01-05T10%3A00%3A00%2B09%3A00&created_before=2026-02-01&min_length_seconds=60&completed_only=true&sort_by=duration_asc&limit=5&offset=0`,
+      `${base}/call_abc-1`,
+    ],
+  );
+  assert.ok(calls.every((call) => (call.method ?? "GET") === "GET"));
+
+  for (const rejected of [{ call_id: ".." }, { externalId: "cus_1" }]) {
+    const response = await client.callTool({
+      name: "list_interviews",
+      arguments: { study_id: STUDY_ID, ...rejected },
+    });
+    assert.equal(response.isError, true, JSON.stringify(rejected));
+  }
+  assert.equal(calls.length, 3);
+});
+
+test("list_interviews returns the API error with http_status", async () => {
+  const client = await connectStudyServer(async () =>
+    new Response(JSON.stringify({ error: "call_not_found", message: "Call not found" }), { status: 404 }),
+  );
+  const response = (await client.callTool({
+    name: "list_interviews",
+    arguments: { study_id: STUDY_ID, call_id: "call_missing" },
+  })) as { isError?: boolean; content: Array<{ text: string }> };
+
+  assert.equal(response.isError, true);
+  assert.deepEqual(JSON.parse(response.content[0]?.text ?? "{}"), {
+    error: "call_not_found",
+    message: "Call not found",
+    http_status: 404,
+  });
 });
 
 test("simulate_interview starts with POST and reads with GET without polling", async () => {
