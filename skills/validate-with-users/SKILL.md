@@ -88,7 +88,7 @@ To change one question, read `workflow_questions` from `get_study_preview`, edit
 
 ### 8. Retrieve findings
 
-When the user says people are done, or they ask for results, call `get_study_status`, then fetch summary results. Do not sit in a poll loop.
+When the user says people are done, or they ask for results, call `get_study_status`, then fetch summary results. Do not sit in a poll loop. If `is_partial` is true, which includes a failed analysis, say the results are partial and stop there: draw no findings or verdict from them. If `analysis_error` is set, give the user `analysis_error.analysis_url` so they can retry the analysis.
 
 ### 9. Return evidence
 
@@ -106,5 +106,5 @@ If interviews are still incomplete, say what is pending. Do not pretend the assu
 
 - Do not treat a practice run as real user validation.
 - Do not turn an invite on or message customers without the user.
-- Prefer summary results. Open a full transcript only for a needed quote.
+- Prefer summary results. They already include quotes and who said them. Open a full transcript only for context around a quote.
 - If credits are short (HTTP 402), share the checkout link and stop.

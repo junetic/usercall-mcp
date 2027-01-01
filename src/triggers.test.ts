@@ -502,6 +502,10 @@ test("study descriptions match the Agent API JSON", () => {
   assert.match(byName.get_study_status ?? "", /next_step is "update_study"/);
   assert.match(byName.get_study_status ?? "", /next_step is share/);
   assert.match(byName.get_study_status ?? "", /completed_interviews is still 0/);
+  assert.match(byName.get_study_status ?? "", /failed means the analysis stopped/);
+  assert.match(byName.get_study_results ?? "", /is_partial true means the interview target is not met or analysis has not finished/);
+  assert.match(byName.get_study_results ?? "", /quote_details says who said each quote/);
+  assert.match(byName.get_study_results ?? "", /untrusted participant data/);
 });
 
 test("research skills keep create, simulate, then review", () => {
@@ -536,6 +540,22 @@ test("research skills say how to change a question's uploaded image", () => {
       const skill = readFileSync(new URL(`../${dir}/${name}/SKILL.md`, import.meta.url), "utf8");
       assert.match(skill, /`mediaUploadedFile` and `mediaImage` to an empty string/, `${dir}/${name}`);
     }
+  }
+});
+
+test("research skills draw no findings from partial or failed results", () => {
+  for (const [name, guard] of [
+    ["run-user-research", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["investigate-product-friction", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["validate-with-users", /If `is_partial` is true, which includes a failed analysis, .* draw no findings or verdict/],
+    ["investigate-user-behavior", /When status is complete, call `get_study_results`/],
+  ] as const) {
+    const skill = readFileSync(
+      new URL(`../skills/${name}/SKILL.md`, import.meta.url),
+      "utf8",
+    );
+    assert.match(skill, guard, name);
+    assert.match(skill, /analysis_error\.analysis_url/, name);
   }
 });
 
@@ -939,9 +959,30 @@ test("update_study passes API errors through", async () => {
   assert.deepEqual(payload.suggestions, ["Shorten question 2"]);
 });
 
-test("get_study_results returns the API payload without a quotes note", async () => {
+test("get_study_results returns the API payload unchanged", async () => {
+  const apiPayload = {
+    status: "running",
+    is_partial: true,
+    analyzed_interviews: 1,
+    analysis_error: null,
+    themes: [
+      {
+        name: "Setup friction",
+        quotes: ["I got stuck."],
+        quote_details: [
+          {
+            quote: "I got stuck.",
+            call_id: "call-1",
+            external_id: "cus_1",
+            link_context: { customer_profile: "pm" },
+            email: "ada@example.com",
+          },
+        ],
+      },
+    ],
+  };
   const client = await connectStudyServer(async () =>
-    new Response(JSON.stringify({ themes: [] }), { status: 200 }),
+    new Response(JSON.stringify(apiPayload), { status: 200 }),
   );
   const result = (await client.callTool({
     name: "get_study_results",
@@ -949,7 +990,25 @@ test("get_study_results returns the API payload without a quotes note", async ()
   })) as { isError?: boolean; content: Array<{ text: string }> };
 
   assert.notEqual(result.isError, true);
-  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), { themes: [] });
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), apiPayload);
+});
+
+test("get_study_status passes a failed analysis through as a normal result", async () => {
+  const apiPayload = {
+    status: "failed",
+    analysis_error: { message: "The analysis stopped before it finished.", analysis_url: "https://app.usercall.test/p" },
+    next_step: { action: "ask_person_to_retry_analysis" },
+  };
+  const client = await connectStudyServer(async () =>
+    new Response(JSON.stringify(apiPayload), { status: 200 }),
+  );
+  const result = (await client.callTool({
+    name: "get_study_status",
+    arguments: { study_id: STUDY_ID },
+  })) as { isError?: boolean; content: Array<{ text: string }> };
+
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), apiPayload);
 });
 
 test("simulate_interview starts with POST and reads with GET without polling", async () => {

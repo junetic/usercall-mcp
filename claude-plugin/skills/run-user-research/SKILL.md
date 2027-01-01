@@ -30,7 +30,7 @@ Use short sentences. If the user gives a direct instruction, follow it.
 5. If `review_study` returns `suggested_edits`, send that body to `update_study` as-is. Nothing is applied for you. Skip it when it is null.
 6. Share the participant link only when the user asks. Do not message participants yourself.
 7. Optionally prepare a paused in-product invite after `list_trigger_events` and a schema check. Never turn it on. A person does that.
-8. When the user says people are done, or they ask for results, call `get_study_status`. Do not sit in a poll loop. When the study is complete, call `get_study_results` and present themes with verbatim quotes. Stay on summary. Use full only for a quote.
+8. When the user says people are done, or they ask for results, call `get_study_status`. Do not sit in a poll loop. When the study is complete, call `get_study_results` and present themes with verbatim quotes. If `is_partial` is true, which includes a failed analysis, say the results are partial and stop there: draw no findings or verdict from them. If `analysis_error` is set, give them `analysis_error.analysis_url` so they can retry the analysis. Stay on summary. Use full only for a transcript.
 
 ## Guardrails
 
