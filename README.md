@@ -265,7 +265,7 @@ study_media:
 
 ### Edit one question safely
 
-`update_study` replaces the whole question list. Start from the list `get_study_preview` returns, so no question or setting is lost. `follow_up_depth` is an input shortcut that sets `followUpCount` and `isAdaptive`. The preview returns those two, so leave the shortcut out when you send the list back.
+`update_study` replaces the whole question list. Start from the list `get_study_preview` returns, so no question or setting is lost. `follow_up_depth` is an input shortcut that sets `followUpCount` and `isAdaptive`. The preview returns those two, so leave the shortcut out when you send the list back. A basic study question under five characters is left out of the preview and is not sent back.
 
 ```
 1. get_study_preview
@@ -385,11 +385,11 @@ Update an interview study: title, slots, duration, research goal, consent, resum
 
 `study_media` replaces media on every question, including an image uploaded in the app. Pass `null` to clear it. The object follows the same schema as in `create_study`.
 
-`workflow_questions` replaces the whole list, and a setting left out of a question goes back to its default. To change one question, start from `workflow_questions` in `get_study_preview` and send the whole list back. An uploaded image is shown before `mediaUrl`, so to change or remove one question's media also set `mediaUploadedFile` and `mediaImage` to an empty string. `text` can be up to 50000 characters. `customTransitionCondition` and `mediaDescription` have no length limit.
+`workflow_questions` replaces the whole list, and a setting left out of a question goes back to its default. To change one question, start from `workflow_questions` in `get_study_preview` and send the whole list back. An uploaded image is shown before `mediaUrl`, so to change or remove one question's media also set `mediaUploadedFile` and `mediaImage` to an empty string. `text` can be up to 50000 characters. `customTransitionCondition` and `mediaDescription` have no length limit. A basic study question under five characters is left out of the preview and is not sent back.
 
 ### `get_study_preview`
 
-Read what a participant will see before anyone is invited, and read the guide before you edit it. `workflow_questions` has every setting of each question, in the shape `update_study` accepts. The response also has the title, intro, languages, duration, consent, and `interview_link`. Read-only.
+Read what a participant will see before anyone is invited, and read the guide before you edit it. `workflow_questions` has every setting of each question, in the shape `update_study` accepts. A basic study question under five characters is left out of the preview and is not sent back. The response also has the title, intro, languages, duration, consent, and `interview_link`. Read-only.
 
 | Field      | Type   | Required |
 | ---------- | ------ | -------- |

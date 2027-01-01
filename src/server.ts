@@ -394,7 +394,7 @@ export const STUDY_TOOL_CATALOG: StudyToolCatalogEntry[] = [
     name: "get_study_preview",
     title: "Preview the respondent page",
     description:
-      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. workflow_questions is the full guide, with every setting of each question. Follow-ups come back as followUpCount and isAdaptive, not as follow_up_depth, which is only an input shortcut for them. To edit the guide, change one question there and send the whole list back in a study update. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
+      "Read the respondent landing page for one study: title, intro, questions in ask order, languages, duration, consent, and whether a dropped voice interview can resume. workflow_questions is the full guide, with every setting of each question. Follow-ups come back as followUpCount and isAdaptive, not as follow_up_depth, which is only an input shortcut for them. To edit the guide, change one question there and send the whole list back in a study update. A basic study question under five characters is left out of the preview and is not sent back. Includes interview_link and preview_url when a preview link exists. Read-only. Does not start an interview or change the study.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
