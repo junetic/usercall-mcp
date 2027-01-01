@@ -122,11 +122,12 @@ const createStudySchema = z.object({
 const workflowQuestionSchema = z
   .object({
     id: z.string().trim().min(1).max(200).optional(),
-    text: z.string().trim().min(1).max(2000),
+    // A basic study's question line can be up to 50000 characters.
+    text: z.string().trim().min(1).max(50000).describe("1–50000 characters. A basic study question line can be this long."),
     followUpCount: z.number().int().min(-1).max(5).optional(),
     followUpPrompt: z.string().trim().max(2000).optional(),
     instructionType: z.enum(["prompt", "static_text"]).optional(),
-    customTransitionCondition: z.string().trim().max(2000).optional(),
+    customTransitionCondition: z.string().trim().optional().describe("No length limit. The preview can return any length the app stored."),
     isAdaptive: z.boolean().optional(),
     isClosedEnded: z.boolean().optional(),
     closedEndedType: z.enum(["numeric", "categorical", "yes_no"]).optional(),
@@ -134,7 +135,7 @@ const workflowQuestionSchema = z
     mediaType: z.enum(["none", "image", "video", "prototype"]).optional(),
     mediaUrl: z.string().trim().max(4000).optional(),
     mediaUploadedFile: z.string().trim().max(4000).optional(),
-    mediaDescription: z.string().trim().max(4000).optional(),
+    mediaDescription: z.string().trim().optional().describe("No length limit. The preview can return any length the app stored."),
     mediaImage: z.string().trim().max(4000).optional(),
     follow_up_depth: z
       .enum(["none", "light", "adaptive", "medium", "deep"])
@@ -252,7 +253,7 @@ const updateStudySchema = z.object({
     .min(1)
     .max(200)
     .optional()
-    .describe("Interview questions. Each item requires text. An uploaded image is shown before mediaUrl, so to change or remove one question's media also set mediaUploadedFile and mediaImage to an empty string."),
+    .describe("Interview questions. Each item requires text. text can be up to 50000 characters. customTransitionCondition and mediaDescription have no length limit. An uploaded image is shown before mediaUrl, so to change or remove one question's media also set mediaUploadedFile and mediaImage to an empty string."),
   interview_mode: z
     .enum(["voice", "text", "voice_and_text"])
     .optional()

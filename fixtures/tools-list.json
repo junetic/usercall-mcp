@@ -243,7 +243,8 @@
                 "text": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 2000
+                  "maxLength": 50000,
+                  "description": "1–50000 characters. A basic study question line can be this long."
                 },
                 "followUpCount": {
                   "type": "integer",
@@ -263,7 +264,7 @@
                 },
                 "customTransitionCondition": {
                   "type": "string",
-                  "maxLength": 2000
+                  "description": "No length limit. The preview can return any length the app stored."
                 },
                 "isAdaptive": {
                   "type": "boolean"
@@ -302,7 +303,7 @@
                 },
                 "mediaDescription": {
                   "type": "string",
-                  "maxLength": 4000
+                  "description": "No length limit. The preview can return any length the app stored."
                 },
                 "mediaImage": {
                   "type": "string",
@@ -327,7 +328,7 @@
             },
             "minItems": 1,
             "maxItems": 200,
-            "description": "Interview questions. Each item requires text. An uploaded image is shown before mediaUrl, so to change or remove one question's media also set mediaUploadedFile and mediaImage to an empty string."
+            "description": "Interview questions. Each item requires text. text can be up to 50000 characters. customTransitionCondition and mediaDescription have no length limit. An uploaded image is shown before mediaUrl, so to change or remove one question's media also set mediaUploadedFile and mediaImage to an empty string."
           },
           "interview_mode": {
             "type": "string",

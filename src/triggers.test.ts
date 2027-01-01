@@ -805,6 +805,48 @@ test("a guide read with get_study_preview goes back through update_study with on
   assert.deepEqual(sent, { workflow_questions: [{ ...FULL_GUIDE[0], text }, FULL_GUIDE[1]] });
 });
 
+test("update_study accepts a preview whose question line, transition condition and media description exceed the old limits", async () => {
+  const longGuide = [
+    {
+      ...FULL_GUIDE[0],
+      text: "What happened the last time setup stopped".padEnd(2500, "x"),
+      customTransitionCondition: "When they have described the screen".padEnd(2500, "y"),
+      mediaDescription: "The setup screen".padEnd(4500, "z"),
+    },
+  ];
+  let sent: unknown;
+  const client = await connectStudyServer(async (input, init) => {
+    if (String(input).endsWith(`/studies/${STUDY_ID}/preview`)) {
+      return new Response(JSON.stringify({ questions: [], workflow_questions: longGuide }), { status: 200 });
+    }
+    sent = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ study_id: STUDY_ID }), { status: 200 });
+  });
+
+  const preview = (await client.callTool({
+    name: "get_study_preview",
+    arguments: { study_id: STUDY_ID },
+  })) as { content: Array<{ text: string }> };
+  const guide = JSON.parse(preview.content[0]?.text ?? "{}") as { workflow_questions: typeof longGuide };
+  assert.equal(guide.workflow_questions[0]?.text.length, 2500);
+  assert.equal(guide.workflow_questions[0]?.customTransitionCondition.length, 2500);
+  assert.equal(guide.workflow_questions[0]?.mediaDescription.length, 4500);
+
+  const updated = (await client.callTool({
+    name: "update_study",
+    arguments: { study_id: STUDY_ID, workflow_questions: guide.workflow_questions },
+  })) as { isError?: boolean };
+
+  assert.notEqual(updated.isError, true);
+  assert.deepEqual(sent, { workflow_questions: longGuide });
+
+  const tooLong = STUDY_TOOL_INPUT_SCHEMAS.update_study.safeParse({
+    study_id: STUDY_ID,
+    workflow_questions: [{ text: "q".repeat(50_001) }],
+  });
+  assert.equal(tooLong.success, false);
+});
+
 test("the README one-question example sends every setting update_study accepts", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const example = JSON.parse(

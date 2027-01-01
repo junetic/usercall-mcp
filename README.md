@@ -385,7 +385,7 @@ Update an interview study: title, slots, duration, research goal, consent, resum
 
 `study_media` replaces media on every question, including an image uploaded in the app. Pass `null` to clear it. The object follows the same schema as in `create_study`.
 
-`workflow_questions` replaces the whole list, and a setting left out of a question goes back to its default. To change one question, start from `workflow_questions` in `get_study_preview` and send the whole list back. An uploaded image is shown before `mediaUrl`, so to change or remove one question's media also set `mediaUploadedFile` and `mediaImage` to an empty string.
+`workflow_questions` replaces the whole list, and a setting left out of a question goes back to its default. To change one question, start from `workflow_questions` in `get_study_preview` and send the whole list back. An uploaded image is shown before `mediaUrl`, so to change or remove one question's media also set `mediaUploadedFile` and `mediaImage` to an empty string. `text` can be up to 50000 characters. `customTransitionCondition` and `mediaDescription` have no length limit.
 
 ### `get_study_preview`
 
