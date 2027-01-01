@@ -525,6 +525,20 @@ test("research skills keep create, simulate, then review", () => {
   }
 });
 
+test("research skills say how to change a question's uploaded image", () => {
+  for (const dir of ["skills", "claude-plugin/skills"]) {
+    for (const name of [
+      "run-user-research",
+      "investigate-product-friction",
+      "investigate-user-behavior",
+      "validate-with-users",
+    ]) {
+      const skill = readFileSync(new URL(`../${dir}/${name}/SKILL.md`, import.meta.url), "utf8");
+      assert.match(skill, /`mediaUploadedFile` and `mediaImage` to an empty string/, `${dir}/${name}`);
+    }
+  }
+});
+
 test("fixtures/tools-list.json matches initialize instructions and listTools", async () => {
   const dump = JSON.parse(
     readFileSync(new URL("../fixtures/tools-list.json", import.meta.url), "utf8"),
@@ -721,6 +735,131 @@ test("workflow question fields match the hosted schema and unknown keys are stri
   })) as { isError?: boolean };
   assert.equal(rejected.isError, true);
   assert.equal(called, false);
+});
+
+const FULL_GUIDE = [
+  {
+    id: "question_1",
+    text: "What do you notice on this screen?",
+    followUpCount: 5,
+    isAdaptive: false,
+    followUpPrompt: "Ask what they looked at first",
+    instructionType: "prompt",
+    customTransitionCondition: "When they have described the screen",
+    isClosedEnded: false,
+    order: 0,
+    mediaType: "image",
+    mediaUrl: "https://example.com/fallback.png",
+    mediaUploadedFile: "https://example.com/uploaded.png",
+    mediaDescription: "The setup screen",
+    mediaImage: "https://example.com/legacy.png",
+  },
+  {
+    id: "question_2",
+    text: "Did you finish setup?",
+    followUpCount: 0,
+    isAdaptive: false,
+    followUpPrompt: "",
+    instructionType: "static_text",
+    customTransitionCondition: "",
+    isClosedEnded: true,
+    closedEndedType: "yes_no",
+    order: 1,
+    mediaType: "prototype",
+    mediaUrl: "https://example.com/app",
+    mediaUploadedFile: "",
+    mediaDescription: "The app",
+    mediaImage: "",
+  },
+];
+
+test("a guide read with get_study_preview goes back through update_study with only the edit changed", async () => {
+  let sent: { workflow_questions: typeof FULL_GUIDE } | undefined;
+  const client = await connectStudyServer(async (input, init) => {
+    if (String(input).endsWith(`/studies/${STUDY_ID}/preview`)) {
+      return new Response(JSON.stringify({ questions: [], workflow_questions: FULL_GUIDE }), { status: 200 });
+    }
+    sent = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ study_id: STUDY_ID }), { status: 200 });
+  });
+
+  const preview = (await client.callTool({
+    name: "get_study_preview",
+    arguments: { study_id: STUDY_ID },
+  })) as { content: Array<{ text: string }> };
+  const guide = JSON.parse(preview.content[0]?.text ?? "{}") as { workflow_questions: typeof FULL_GUIDE };
+  assert.deepEqual(guide.workflow_questions, FULL_GUIDE);
+
+  const text = "What stands out to you on this screen?";
+  const updated = (await client.callTool({
+    name: "update_study",
+    arguments: {
+      study_id: STUDY_ID,
+      workflow_questions: guide.workflow_questions.map((question) =>
+        question.id === "question_1" ? { ...question, text } : question,
+      ),
+    },
+  })) as { isError?: boolean };
+
+  assert.notEqual(updated.isError, true);
+  assert.deepEqual(sent, { workflow_questions: [{ ...FULL_GUIDE[0], text }, FULL_GUIDE[1]] });
+});
+
+test("update_study accepts a preview whose question line, transition condition and media description exceed the old limits", async () => {
+  const longGuide = [
+    {
+      ...FULL_GUIDE[0],
+      text: "What happened the last time setup stopped".padEnd(2500, "x"),
+      customTransitionCondition: "When they have described the screen".padEnd(2500, "y"),
+      mediaDescription: "The setup screen".padEnd(4500, "z"),
+    },
+  ];
+  let sent: unknown;
+  const client = await connectStudyServer(async (input, init) => {
+    if (String(input).endsWith(`/studies/${STUDY_ID}/preview`)) {
+      return new Response(JSON.stringify({ questions: [], workflow_questions: longGuide }), { status: 200 });
+    }
+    sent = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ study_id: STUDY_ID }), { status: 200 });
+  });
+
+  const preview = (await client.callTool({
+    name: "get_study_preview",
+    arguments: { study_id: STUDY_ID },
+  })) as { content: Array<{ text: string }> };
+  const guide = JSON.parse(preview.content[0]?.text ?? "{}") as { workflow_questions: typeof longGuide };
+  assert.equal(guide.workflow_questions[0]?.text.length, 2500);
+  assert.equal(guide.workflow_questions[0]?.customTransitionCondition.length, 2500);
+  assert.equal(guide.workflow_questions[0]?.mediaDescription.length, 4500);
+
+  const updated = (await client.callTool({
+    name: "update_study",
+    arguments: { study_id: STUDY_ID, workflow_questions: guide.workflow_questions },
+  })) as { isError?: boolean };
+
+  assert.notEqual(updated.isError, true);
+  assert.deepEqual(sent, { workflow_questions: longGuide });
+
+  const tooLong = STUDY_TOOL_INPUT_SCHEMAS.update_study.safeParse({
+    study_id: STUDY_ID,
+    workflow_questions: [{ text: "q".repeat(50_001) }],
+  });
+  assert.equal(tooLong.success, false);
+});
+
+test("the README one-question example sends every setting update_study accepts", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const example = JSON.parse(
+    readme.split("### Edit one question safely")[1]?.match(/```json\n([\s\S]*?)```/)?.[1] ?? "{}",
+  ) as { study_id: string; workflow_questions: Array<Record<string, unknown>> };
+  const parsed = STUDY_TOOL_INPUT_SCHEMAS.update_study.parse({ ...example, study_id: STUDY_ID });
+
+  assert.deepEqual(parsed.workflow_questions, example.workflow_questions);
+  assert.deepEqual(
+    [...new Set(example.workflow_questions.flatMap((question) => Object.keys(question)))].sort(),
+    // follow_up_depth is a shortcut for followUpCount and isAdaptive, so the preview does not return it.
+    HOSTED_WORKFLOW_QUESTION_KEYS.filter((key) => key !== "follow_up_depth"),
+  );
 });
 
 test("update_study passes API errors through", async () => {

@@ -85,6 +85,8 @@ Follow the same safe order as other Usercall skills:
 
 `list_studies` → `create_study` → `simulate_interview` → optional `review_study` / `update_study` → paused invite or share `interview_link`.
 
+To change one question, read `workflow_questions` from `get_study_preview`, edit that question, and send the whole list to `update_study`. To change a question's image, also set its `mediaUploadedFile` and `mediaImage` to an empty string. Question `text` can be up to 50000 characters. `customTransitionCondition` and `mediaDescription` have no length limit. A basic study question under five characters is left out of the preview and is not sent back.
+
 `simulate_interview` is a practice run. Do not present it as findings. Do not sit in a poll loop waiting for real interviews.
 
 ### 8. Retrieve findings
