@@ -525,6 +525,20 @@ test("research skills keep create, simulate, then review", () => {
   }
 });
 
+test("research skills say how to change a question's uploaded image", () => {
+  for (const dir of ["skills", "claude-plugin/skills"]) {
+    for (const name of [
+      "run-user-research",
+      "investigate-product-friction",
+      "investigate-user-behavior",
+      "validate-with-users",
+    ]) {
+      const skill = readFileSync(new URL(`../${dir}/${name}/SKILL.md`, import.meta.url), "utf8");
+      assert.match(skill, /`mediaUploadedFile` and `mediaImage` to an empty string/, `${dir}/${name}`);
+    }
+  }
+});
+
 test("fixtures/tools-list.json matches initialize instructions and listTools", async () => {
   const dump = JSON.parse(
     readFileSync(new URL("../fixtures/tools-list.json", import.meta.url), "utf8"),
