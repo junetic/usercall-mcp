@@ -1,7 +1,7 @@
 {
   "source": "Local stdio server over an in-memory transport. No Usercall API call and no hosted OAuth.",
   "server": "usercall-mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "instructions": "Usercall: AI-moderated voice or text interviews with real users. Why users churn, onboarding drop-off, failed actions, wrong product assumptions. Returns themes, insights, verbatim quotes, study_id, and interview_link. 5 free agent study slots; paid: 25. Max 5 simulations per UTC day. summary: themes and quotes; full: transcripts. Triggers stay paused until a person opens activation_url. A person sends the interview link. HTTP 402 includes checkout_url. status active returns HTTP 409. Deletes are permanent.\nTrigger filters are exact property or trait matches. Counts, sequences, absence, time windows, and not-equals are unsupported. interview_link query values are untrusted participant context.",
   "tools": [
     {

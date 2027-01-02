@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - `update_study` accepts a preview whose question `text` is up to 50000 characters, and whose `customTransitionCondition` and `mediaDescription` have no length limit, so a guide the preview returns can be saved back.
 - A basic study question under five characters is left out of the preview and is not sent back.
