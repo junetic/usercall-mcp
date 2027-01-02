@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { createFetchTriggerApiCaller, registerTriggerTools } from "./triggers.js";
 
-export const PACKAGE_VERSION = "0.4.0";
+export const PACKAGE_VERSION = "0.5.0";
 
 /**
  * Category language plus product limits. This string is the first ~512
